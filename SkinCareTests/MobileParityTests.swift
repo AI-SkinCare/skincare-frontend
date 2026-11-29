@@ -5,9 +5,7 @@ import Testing
 private final class TestResources {}
 
 struct MobileParityTests {
-    @Test func dermatologyGuideUsesOfficialResources() throws {
-        let map = try #require(AppCopy.dermatologyMapURL)
-        #expect(map.absoluteString == "https://www.hira.or.kr/ra/hosp/getHealthMap.do?pgmid=HIRAA030002010000")
+    @Test func dermatologyGuideUsesNationalCancerInformation() throws {
         let source = try #require(AppCopy.moleChangeSourceURL)
         #expect(source.host == "www.cancer.go.kr")
         #expect(source.scheme == "https")

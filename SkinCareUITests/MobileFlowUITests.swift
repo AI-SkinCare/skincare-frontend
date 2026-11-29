@@ -35,12 +35,9 @@ final class MobileFlowUITests: XCTestCase {
         open.tap()
         XCTAssertTrue(app.navigationBars["피부과 진료 안내"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["점의 크기·색·모양이 변했거나 점에서 피가 나면 피부과 진료를 받아보세요."].exists)
-        XCTAssertTrue(app.staticTexts["심평원 건강지도의 ‘종류별 찾기’에서 의료기관 종류와 진료과목 ‘피부과’를 먼저 선택하세요."].exists)
-        for identifier in ["dermatology-map", "dermatology-source"] {
-            let link = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
-            if !link.exists { app.swipeUp() }
-            XCTAssertTrue(link.exists, identifier)
-        }
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "dermatology-source").firstMatch.exists)
+        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "dermatology-map").firstMatch.exists)
+        XCTAssertFalse(app.buttons["가까운 피부과 찾기"].exists)
         app.buttons["닫기"].tap()
     }
 
