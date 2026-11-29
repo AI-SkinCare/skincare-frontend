@@ -2,11 +2,45 @@ import XCTest
 
 final class MobileFlowUITests: XCTestCase {
     @MainActor
-    private func launch(_ screen: String) -> XCUIApplication {
+    private func launch(_ screen: String, additionalArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-MockAPI", "-StartScreen", screen]
+        app.launchArguments = ["-MockAPI", "-StartScreen", screen] + additionalArguments
         app.launch()
         return app
+    }
+
+    @MainActor
+    func testDermatologyGuideIsAvailableBeforeLogin() {
+        let app = launch("login")
+        XCTAssertTrue(app.buttons["로그인"].waitForExistence(timeout: 10))
+        assertDermatologyGuide(in: app)
+        XCTAssertTrue(app.buttons["로그인"].exists)
+    }
+
+    @MainActor
+    func testDermatologyGuideIsAvailableWhenAIIsUnavailable() {
+        let app = launch("home", additionalArguments: ["-MockAIDown"])
+        let analysis = app.buttons["피부 분석 시작"]
+        let disabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists AND NOT enabled"), object: analysis)
+        wait(for: [disabled], timeout: 10)
+        assertDermatologyGuide(in: app)
+        XCTAssertTrue(analysis.exists)
+    }
+
+    @MainActor
+    private func assertDermatologyGuide(in app: XCUIApplication) {
+        let open = app.buttons["피부과 진료 안내"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        if !open.isHittable { app.swipeUp() }
+        open.tap()
+        XCTAssertTrue(app.navigationBars["피부과 진료 안내"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["점의 크기·색·모양이 변했거나 점에서 피가 나면 피부과 진료를 받아보세요."].exists)
+        for identifier in ["dermatology-map", "dermatology-source"] {
+            let link = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+            if !link.exists { app.swipeUp() }
+            XCTAssertTrue(link.exists, identifier)
+        }
+        app.buttons["닫기"].tap()
     }
 
     @MainActor

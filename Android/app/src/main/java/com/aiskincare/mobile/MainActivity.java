@@ -36,6 +36,11 @@ import java.util.function.Consumer;
 import static com.aiskincare.mobile.AppStyle.*;
 
 public final class MainActivity extends Activity {
+    private static final String DERMATOLOGY_GUIDE_TITLE = "피부과 진료 안내";
+    private static final String DERMATOLOGY_MAP_URL = "https://www.hira.or.kr/ra/hosp/getHealthMap.do?pgmid=HIRAA030002010000";
+    private static final String MOLE_CHANGE_SOURCE_URL =
+            "https://www.cancer.go.kr/lay1/program/S1T211C223/cancer/view.do?cancer_seq=4517&menu_seq=4528";
+
     private SpringClient api;
     private String server;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -359,6 +364,7 @@ public final class MainActivity extends Activity {
             signupLink.setPaintFlags(signupLink.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
             links.addView(signupLink);
             page.addView(links);
+            button(DERMATOLOGY_GUIDE_TITLE, false, this::dermatologyGuide);
             page.addView(new View(this), new LinearLayout.LayoutParams(-1, dp(18), 1));
             label(page, "사진은 분석에만 쓰고 저장하지 않아요.", 12, MUTED, 400, 0, 4).setGravity(Gravity.CENTER);
             if (canChooseServer()) {
@@ -408,6 +414,7 @@ public final class MainActivity extends Activity {
         label(start, "정면 또는 측면 사진과 간단한 설문으로 피부 이미지를\n분류하고 맞는 성분을 추천해요.",
                 14, MUTED, 400, 0, 12);
         addAction(start, "피부 분석 시작", true, this::startCapture);
+        button(DERMATOLOGY_GUIDE_TITLE, false, this::dermatologyGuide);
         if (userId > 0) button("매일 피부 기록", false, this::diary);
         if (userId > 0) button("피부 자료 검색", false, this::knowledge);
 
@@ -443,6 +450,25 @@ public final class MainActivity extends Activity {
                 } else historyRow(recent, item, "home");
             });
         });
+    }
+
+    private void dermatologyGuide() {
+        ScrollView content = new ScrollView(this);
+        LinearLayout body = style.column();
+        body.setPadding(dp(20), dp(12), dp(20), dp(8));
+        content.addView(body);
+        TextView guidance = label(body, "점의 크기·색·모양이 변했거나 점에서 피가 나면 피부과 진료를 받아보세요.",
+                19, INK, 700, 0, 12);
+        guidance.setAccessibilityHeading(true);
+        LinearLayout search = card(body, false, 16);
+        label(search, "심평원 건강지도에서 현재 위치나 지역을 선택하세요.", 15, MUTED, 400, 0, 8);
+        label(search, "‘병원·약국 종류별 찾기’에서 의료기관 종류를 고른 뒤 진료과목을 ‘피부과’로 설정해 검색하세요.",
+                15, MUTED, 400, 0, 8);
+        label(search, "현재 위치 사용을 허용하지 않아도 지역을 직접 선택할 수 있어요.", 15, MUTED, 400, 0, 6);
+        addAction(search, "가까운 피부과 찾기", true, () -> openWebPage(DERMATOLOGY_MAP_URL));
+        sourceLink(body, "진료 안내 출처 · 국가암정보센터", MOLE_CHANGE_SOURCE_URL);
+        new AlertDialog.Builder(this).setTitle(DERMATOLOGY_GUIDE_TITLE)
+                .setView(content).setPositiveButton("닫기", null).show();
     }
 
     void signedIn(String address, JSONObject user) {
@@ -1592,10 +1618,12 @@ public final class MainActivity extends Activity {
 
     private void sourceLink(LinearLayout owner, String caption, String url) {
         if (!validCitation(url)) return;
-        owner.addView(link(caption, () -> {
-            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
-            catch (android.content.ActivityNotFoundException unavailable) { notice(url); }
-        }));
+        owner.addView(link(caption, () -> openWebPage(url)));
+    }
+
+    private void openWebPage(String url) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
+        catch (android.content.ActivityNotFoundException unavailable) { notice(url); }
     }
 
     private void careCards(JSONObject value, JSONArray ingredients, CareGuide guides, Runnable back) {
