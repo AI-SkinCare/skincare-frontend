@@ -18,6 +18,17 @@ struct DiseaseTile: View {
     }
 }
 
+/// 이력·홈 카드의 "피부 점수 NN" 한 줄. 측정이 없으면 그리지 않는다.
+struct MeasurementScoreLine: View {
+    let measurement: MeasurementBrief?
+
+    var body: some View {
+        if let line = measurement?.scoreLine {
+            Text(line).appText(.caption).foregroundStyle(.ink)
+        }
+    }
+}
+
 /// 이력·홈 카드의 상태 한 줄 (진행 중·보류·실패). 완료면 추천 고민 칩.
 struct AnalysisStatusLine: View {
     let status: AnalysisStatus

@@ -50,6 +50,9 @@ struct ReportView: View {
                 if analysis.survey?.captureView == "side" {
                     Text("측면 사진 · 시험 기능").appText(.caption)
                 }
+                if let measurement = analysis.measurement {
+                    SkinConditionSection(analysisID: analysis.analysisId, measurement: measurement)
+                }
                 RecommendationSection(model: model, analysis: analysis)
             }
             .padding(.horizontal, Spacing.screen)

@@ -88,6 +88,11 @@ enum AnalysisAPI {
     static func delete(id: String) -> APIRequest<EmptyResponse> {
         APIRequest(method: .delete, path: "/analyses/\(id)")
     }
+
+    /// 같은 사용자의 이전 측정과 비교 (추가기획 §1.4). 비교할 수 없으면 `comparable=false`
+    static func trend(id: String) -> APIRequest<MeasurementTrend> {
+        APIRequest(method: .get, path: "/analyses/\(id)/trend")
+    }
 }
 
 enum SystemAPI {

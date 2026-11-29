@@ -14,6 +14,7 @@
 
 - **파이프라인**: Swift iOS 앱 → **Spring Boot**(기존 NestJS 아님) → FastAPI **DenseNet121 이미지 분류**(6종: 건선·아토피·여드름·정상·주사·지루) → **Qwen2.5 성분 추천**. 프론트가 Swift 앱인 것은 계획서에 공식 반영됨.
 - **제외된 기능**: 수분·탄력·색소침착·모공 4개 지표 회귀, 9개 ROI 분할, 촬영 환경 보정, 종합 점수·등급. → 앱에서 모두 제거함 (결과 리포트는 분류 + 추천 구조로 재구성, 추이 화면 삭제).
+- **추가 기획 (2026-11-29, skincare-docs `docs/추가기획_20261129.md`)**: 피부 상태 측정(4개 지표·종합 점수·부위 5곳)과 이전 측정 비교를 분류 **옆에 다시 추가**. 응답 `measurement`(상세)·`ListItem.measurement`(요약)·`GET /analyses/{id}/trend`. 점수·등급은 서버가 계산하고 앱은 그대로 그린다. iOS 반영: `Models/MeasurementModels.swift`, `Features/Report/SkinConditionSection.swift`·`MeasurementTrendView.swift`. 목 화면: `-StartScreen report-completed|report-demo|report-measure-failed|trend`.
 - **API 계약 (백엔드 확정, `docs/new_common/api변경사항.md`가 기준)**: `POST /api/v1/analyses`(image + survey JSON) → `GET /api/v1/analyses/{id}` 조회. 응답은 모두 `AnalysisView`. 이력·삭제·재요청·시스템 상태 API 유지, 추이 API 삭제, `deviceType` 삭제. 리프레시 토큰 본문 전달(패치 A2) 반영됨.
   - 작업 상태 `status`: `QUEUED` · `GENERATING` · `COMPLETED` · `WITHHELD`(추천 보류) · `FAILED`
   - AI 결과 `recommendationStatus`: `generated` · `uncertain`(분류 불확실) · `no_concern`(정상 + 고민 없음) · `quality_rejected`(근거/품질 조건 미충족). 상세 응답의 `generation.origin=not_generated`는 미생성을 뜻하며 상태 코드와 구별한다.

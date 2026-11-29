@@ -168,6 +168,7 @@ private struct RecentResultCard: View {
                         Text("모델 분류 점수 \(score) / 100점").appText(.caption).foregroundStyle(.textMuted)
                     }
                 }
+                MeasurementScoreLine(measurement: item.measurement)
                 AnalysisStatusLine(status: item.status, recommendationStatus: item.recommendationStatus, concerns: item.concerns)
             }
             Spacer(minLength: 0)

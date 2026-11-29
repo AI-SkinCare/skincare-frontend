@@ -113,6 +113,7 @@ private struct HistoryRow: View {
                     Text(item.disease.label).appText(.link).foregroundStyle(.ink)
                     Text(Formatting.shortDay(item.createdAt)).appText(.caption).foregroundStyle(.textMuted)
                 }
+                MeasurementScoreLine(measurement: item.measurement)
                 AnalysisStatusLine(status: item.status, recommendationStatus: item.recommendationStatus, concerns: item.concerns)
             }
 

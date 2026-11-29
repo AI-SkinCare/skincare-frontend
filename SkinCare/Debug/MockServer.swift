@@ -1,6 +1,6 @@
 #if DEBUG
 // 목 응답 분기가 많아 복잡도 규칙은 이 파일에서만 끈다 (Debug 전용)
-// swiftlint:disable cyclomatic_complexity function_parameter_count
+// swiftlint:disable cyclomatic_complexity function_parameter_count function_body_length
 import Foundation
 
 /// `-MockAPI` 실행 시 백엔드 대신 응답한다. 응답 형식은 docs/new_common/api변경사항.md §1을 따른다.
@@ -32,6 +32,9 @@ enum MockData {
     static let noConcernID = "01MOCKNOCONCERN00000000000"
     static let failedID = "01MOCKFAILED00000000000000"
     static let submittedID = "01MOCKNEW00000000000000000"
+    static let demoID = "01MOCKDEMO0000000000000000"
+    static let measureFailedID = "01MOCKMEASUREFAIL000000000"
+    static let olderMeasuredID = "01MOCKOLD1000000000000000"
 }
 
 private enum MockServer {
@@ -80,6 +83,8 @@ private enum MockServer {
             return ok(analysisView(id: id), status: 202)
         case "GET analyses/{id}":
             return ok(analysisView(id: id))
+        case "GET analyses/{id}/trend":
+            return ok(trend(id: id))
         default:
             return (404, json(["success": false, "error": ["code": "E4003", "message": "결과를 찾을 수 없어요."]]))
         }
@@ -121,7 +126,7 @@ private enum MockServer {
                  disease("정상", 0.9), [], skinConditionScore: 50),
             item(MockData.uncertainID, Date().addingTimeInterval(-day * 12), "WITHHELD", "uncertain", disease("아토피", 0.55), []),
             item(MockData.failedID, Date().addingTimeInterval(-day * 20), "FAILED", nil, disease("주사", 0.78), []),
-            item("01MOCKOLD1000000000000000", Date().addingTimeInterval(-day * 33), "COMPLETED", "generated",
+            item(MockData.olderMeasuredID, Date().addingTimeInterval(-day * 33), "COMPLETED", "generated",
                  disease("지루", 0.71), ["sensitivity", "dryness"]),
         ]
         return ["items": items, "page": ["page": 1, "size": 20, "totalItems": items.count, "totalPages": 1]]
@@ -129,8 +134,14 @@ private enum MockServer {
 
     private static func item(_ id: String, _ date: Date, _ status: String, _ recommendationStatus: String?,
                              _ disease: [String: Any], _ concerns: [String], skinConditionScore: Int? = nil) -> [String: Any] {
+        var brief: Any = NSNull()
+        if let full = measurement(id: id) as? [String: Any] {
+            brief = ["status": full["status"] ?? "measured", "isDemo": full["isDemo"] ?? false,
+                     "overallScore": full["overallScore"] ?? NSNull(), "grade": full["grade"] ?? NSNull()]
+        }
         var result: [String: Any] = ["analysisId": id, "createdAt": iso(date), "status": status,
-                                    "recommendationStatus": recommendationStatus ?? NSNull(), "disease": disease, "concerns": concerns]
+                                     "recommendationStatus": recommendationStatus ?? NSNull(), "disease": disease,
+                                     "concerns": concerns, "measurement": brief]
         if let skinConditionScore { result["skinConditionScore"] = skinConditionScore }
         return result
     }
@@ -155,6 +166,8 @@ private enum MockServer {
             } else {
                 status = "FAILED"
             }
+        case MockData.demoID: classification = disease("여드름", 0.86)
+        case MockData.measureFailedID: classification = disease("주사", 0.8)
         case MockData.submittedID:
             created = submittedAt
             let elapsed = Date().timeIntervalSince(submittedAt)
@@ -183,6 +196,7 @@ private enum MockServer {
             "estimatedWaitSec": status == "QUEUED" ? 90 : NSNull(),
             "createdAt": iso(created),
             "completedAt": isFinal ? iso(created.addingTimeInterval(48)) : NSNull(),
+            "measurement": measurement(id: id),
             "survey": [
                 "gender": "female", "ageBand": "20s", "skinType": "dry", "sleepHours": 6,
                 "waterIntakeLevel": "low", "sunExposureLevel": "high", "stressLevel": "medium",
@@ -246,6 +260,91 @@ private enum MockServer {
         ]
     }
 
+    // MARK: - 피부 상태 측정 (추가기획 2026-11-29 §1.4 계산 규칙)
+
+    private static let metricKeys = ["moisture", "elasticity", "pigmentation", "pore"]
+
+    /// 원래 측정값 0–100 (수분·탄력·색소침착·모공). 분석별로 고정.
+    private static func rawValues(id: String) -> [Int]? {
+        switch id {
+        case MockData.completedID, MockData.submittedID: [61, 74, 38, 45]
+        case MockData.olderMeasuredID: [54, 72, 40, 47]
+        case MockData.noConcernID: [72, 78, 30, 36]
+        case MockData.generatingID, MockData.queuedID: [58, 66, 52, 61]
+        case MockData.demoID: [70, 49, 43, 66]
+        default: nil
+        }
+    }
+
+    private static func grade(_ score: Int) -> String { score >= 70 ? "good" : score >= 40 ? "normal" : "care" }
+
+    private static func scores(_ values: [Int]) -> [Int] {
+        values.enumerated().map { index, value in index >= 2 ? 100 - value : value }
+    }
+
+    private static func overall(_ values: [Int]) -> Int {
+        Int((Double(scores(values).reduce(0, +)) / 4).rounded(.toNearestOrAwayFromZero))
+    }
+
+    private static func summary(_ values: [Int]) -> [[String: Any]] {
+        zip(metricKeys, zip(values, scores(values))).enumerated().map { index, pair in
+            ["metric": pair.0, "value": pair.1.0, "score": pair.1.1, "grade": grade(pair.1.1), "lowerIsBetter": index >= 2]
+        }
+    }
+
+    /// 분석별 측정. 실패 → unavailable, 불확실(측면 사진 가정) → not_supported, FAILED 분석은 구버전 행(null).
+    private static func measurement(id: String) -> Any {
+        switch id {
+        case MockData.measureFailedID:
+            return emptyMeasurement("unavailable", reason: "timeout")
+        case MockData.uncertainID:
+            return emptyMeasurement("not_supported", reason: "side_capture")
+        case MockData.failedID:
+            return NSNull()
+        default: break
+        }
+        guard let values = rawValues(id: id) else { return NSNull() }
+        let isDemo = id == MockData.demoID
+        let offsets: [(String, [Int])] = [
+            ("forehead", [-3, -3, -3, 6]), ("glabella", [2, 1, 4, 10]), ("cheek_left", [5, 2, 3, -7]),
+            ("cheek_right", [6, 3, 6, -5]), ("chin", [-12, -4, -10, 2]),
+        ]
+        let regions: [[String: Any]] = isDemo ? [] : offsets.map { roi, delta in
+            let regional = zip(values, delta).map { min(max($0 + $1, 0), 100) }
+            return ["roi": roi, "overallScore": overall(regional), "grade": grade(overall(regional)), "summary": summary(regional)]
+        }
+        return [
+            "status": "measured", "isDemo": isDemo, "overallScore": overall(values), "grade": grade(overall(values)),
+            "summary": summary(values), "byRoi": regions, "confidence": isDemo ? 0.0 : 0.87,
+            "modelVersion": isDemo ? "skin_reg_stub" : "skin_reg_v1", "unavailableReason": NSNull(),
+        ] as [String: Any]
+    }
+
+    private static func emptyMeasurement(_ status: String, reason: String) -> [String: Any] {
+        ["status": status, "isDemo": false, "overallScore": NSNull(), "grade": NSNull(), "summary": [], "byRoi": [],
+         "confidence": NSNull(), "modelVersion": NSNull(), "unavailableReason": reason]
+    }
+
+    /// 완료 분석(1시간 전)은 33일 전 측정과 비교된다. 그 밖에는 비교할 이전 측정이 없다.
+    private static func trend(id: String) -> [String: Any] {
+        guard let values = rawValues(id: id), id != MockData.demoID else {
+            let reason = id == MockData.demoID ? "current_is_demo" : "current_not_measured"
+            return ["comparable": false, "reason": reason, "current": NSNull(), "previous": NSNull(), "delta": NSNull()]
+        }
+        func point(_ id: String, _ values: [Int], _ date: Date) -> [String: Any] {
+            ["analysisId": id, "createdAt": iso(date), "overallScore": overall(values),
+             "scores": Dictionary(uniqueKeysWithValues: zip(metricKeys, scores(values)))]
+        }
+        let current = point(id, values, Date().addingTimeInterval(-3_600))
+        guard id == MockData.completedID, let before = rawValues(id: MockData.olderMeasuredID) else {
+            return ["comparable": false, "reason": "no_previous", "current": current, "previous": NSNull(), "delta": NSNull()]
+        }
+        var delta = Dictionary(uniqueKeysWithValues: zip(metricKeys, zip(scores(values), scores(before)).map { $0 - $1 }))
+        delta["overallScore"] = overall(values) - overall(before)
+        return ["comparable": true, "reason": NSNull(), "current": current,
+                "previous": point(MockData.olderMeasuredID, before, Date().addingTimeInterval(-86_400 * 33)), "delta": delta]
+    }
+
     // MARK: - 유틸
 
     private static func ok(_ data: Any, status: Int = 200) -> (Int, Data) {
@@ -260,5 +359,5 @@ private enum MockServer {
         date.formatted(Date.ISO8601FormatStyle())
     }
 }
-// swiftlint:enable cyclomatic_complexity function_parameter_count
+// swiftlint:enable cyclomatic_complexity function_parameter_count function_body_length
 #endif

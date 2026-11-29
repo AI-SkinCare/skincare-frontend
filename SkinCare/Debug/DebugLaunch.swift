@@ -20,6 +20,9 @@ enum DebugLaunch {
         case reportUncertain = "report-uncertain"
         case reportNoConcern = "report-no-concern"
         case reportFailed = "report-failed"
+        case reportDemo = "report-demo"
+        case reportMeasureFailed = "report-measure-failed"
+        case trend
         case recommendation, history, mypage
     }
 
@@ -71,12 +74,15 @@ enum DebugLaunch {
             .reportCompleted: MockData.completedID, .reportQueued: MockData.queuedID,
             .reportGenerating: MockData.generatingID, .reportUncertain: MockData.uncertainID,
             .reportNoConcern: MockData.noConcernID, .reportFailed: MockData.failedID,
+            .reportDemo: MockData.demoID, .reportMeasureFailed: MockData.measureFailedID,
         ]
         switch startScreen {
         case .guide, .capture, .camera, .survey, .albumAlign:
             router.isCaptureFlowPresented = true
         case .recommendation:
             router.homePath = [.report(analysisID: MockData.completedID), .recommendation(analysisID: MockData.completedID)]
+        case .trend:
+            router.homePath = [.report(analysisID: MockData.completedID), .trend(analysisID: MockData.completedID)]
         case .history:
             router.selectedTab = .history
         case .mypage:

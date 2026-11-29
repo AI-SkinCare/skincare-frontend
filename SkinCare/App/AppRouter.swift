@@ -9,6 +9,7 @@ enum AppTab: Hashable {
 enum AppRoute: Hashable {
     case report(analysisID: String)
     case recommendation(analysisID: String)
+    case trend(analysisID: String)
 }
 
 @MainActor

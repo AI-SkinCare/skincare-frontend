@@ -18,6 +18,66 @@ final class MobileFlowUITests: XCTestCase {
     }
 
     @MainActor
+    private func scrollTo(_ element: XCUIElement, in app: XCUIApplication, attempts: Int = 10) {
+        for _ in 0..<attempts where !(element.exists && element.isHittable) { app.swipeUp() }
+    }
+
+    @MainActor
+    private func keepScreenshot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    @MainActor
+    func testReportShowsSkinConditionRegionsAndTrend() {
+        let app = launch("report-completed")
+        let overall = app.descendants(matching: .any).matching(identifier: "measurement-overall").firstMatch
+        XCTAssertTrue(app.staticTexts["피부 상태"].waitForExistence(timeout: 12) || overall.waitForExistence(timeout: 1))
+        scrollTo(overall, in: app)
+        XCTAssertTrue(overall.exists)
+        XCTAssertEqual(overall.label, "종합 점수 63점, 보통")
+        keepScreenshot("skin-condition-overall")
+        let chin = app.buttons["measurement-region-chin"].firstMatch
+        scrollTo(chin, in: app)
+        XCTAssertTrue(chin.exists)
+        chin.tap()
+        let detail = app.descendants(matching: .any).matching(identifier: "measurement-region-detail").firstMatch
+        XCTAssertTrue(detail.waitForExistence(timeout: 3))
+        XCTAssertTrue(detail.label.contains("턱"), detail.label)
+        keepScreenshot("skin-condition-regions")
+        let compare = app.buttons["measurement-trend-link"].firstMatch
+        scrollTo(compare, in: app)
+        XCTAssertTrue(compare.waitForExistence(timeout: 5))
+        compare.tap()
+        XCTAssertTrue(app.navigationBars["이전 측정과 비교"].waitForExistence(timeout: 5))
+        let summary = app.descendants(matching: .any).matching(identifier: "trend-summary").firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: 5))
+        XCTAssertEqual(summary.label, "종합 점수 이전 60점, 이번 63점, 3점 좋아짐")
+    }
+
+    @MainActor
+    func testDemoAndFailedMeasurementsExplainThemselves() {
+        let demo = launch("report-demo")
+        let badge = demo.staticTexts["데모 값"].firstMatch
+        XCTAssertTrue(demo.staticTexts["피부 상태"].waitForExistence(timeout: 12))
+        scrollTo(badge, in: demo)
+        XCTAssertTrue(badge.exists)
+        XCTAssertTrue(demo.staticTexts["측정 모델 준비 중이라 예시 수치를 보여 드려요. 실제 피부 상태와 관계없어요."].exists)
+        XCTAssertFalse(demo.buttons["measurement-trend-link"].exists)
+        keepScreenshot("skin-condition-demo")
+        demo.terminate()
+
+        let failed = launch("report-measure-failed")
+        let notice = failed.staticTexts["이번 사진은 피부 상태를 측정하지 못했어요. 분류와 추천은 그대로 볼 수 있어요."].firstMatch
+        XCTAssertTrue(failed.staticTexts["피부 상태"].waitForExistence(timeout: 12))
+        scrollTo(notice, in: failed)
+        XCTAssertTrue(notice.exists)
+        XCTAssertFalse(failed.descendants(matching: .any).matching(identifier: "measurement-overall").firstMatch.exists)
+    }
+
+    @MainActor
     func testCaptureRequiresExplicitAngleBeforeOpeningPhotoSources() {
         let app = launch("capture")
         let front = app.buttons["정면"].firstMatch

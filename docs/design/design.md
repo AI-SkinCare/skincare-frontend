@@ -338,6 +338,7 @@ The system is essentially shadow-free: no drop shadows appear on any card, butto
 | `{colors.negative}` | #EE6A1F | 오류 문구, 삭제·탈퇴 같은 파괴적 동작 라벨. 넓은 면적·배경에는 쓰지 않는다 |
 
 > 개정 기획(2026-10-15)으로 4개 지표 점수·등급이 없어져 등급 색(양호·보통·관리 필요)과 점수 링은 제거했다.
+> 추가 기획(2026-11-29, skincare-docs `docs/추가기획_20261129.md`)으로 피부 상태 측정이 돌아왔지만 등급 색과 점수 링은 다시 쓰지 않는다. 등급은 텍스트 + 채움 모양으로 구분한다(아래 Components).
 
 ### Components
 
@@ -353,3 +354,8 @@ The system is essentially shadow-free: no drop shadows appear on any card, butto
 - **Bottom action bar** — 화면 하단 고정 CTA는 흰 바탕 + 위쪽 hairline.
 - **Icons** — SF Symbols, regular/light 굵기, ink 색. 원형 canvas-soft 배경 위에 올려 쓴다.
 - **Dark mode** — 1차는 라이트 모드 고정.
+- **Skin score card** — 결과 화면 "피부 상태" 섹션의 canvas-soft 카드: "종합 점수" caption, 점수 `display`(44pt Bold) + "/ 100" muted, 오른쪽 등급 텍스트(`title`), ink 막대 1개, 설명 caption. 측정 모델이 stub이면 섹션 제목 옆에 "데모 값" `Chip`과 Notice banner.
+- **Metric rows** — 지표 이름(64pt 폭) · 좋은 방향 점수 ink 막대 · 등급 텍스트. 등급은 색 없이 굵기로만: 관리 필요 = ink `link`, 보통·양호 = muted `bodySmall`. 낮을수록 좋은 지표는 막대 아래 "측정값 NN · 낮을수록 좋아요" caption.
+- **Grade dot** — 부위 맵·범례의 점: 관리 필요 = ink 채움, 보통 = text-muted 채움, 양호 = 흰 점 + text-muted 1.5pt 테두리. 선택된 점은 바깥 ink 1.5pt 링. 터치 영역 44pt.
+- **Face map** — hairline 1.5pt 타원 윤곽 위 5개 부위 점(이마·미간·양 볼·턱) + 오른쪽 범례. 아래 hairline으로 나눈 선택 부위 상세(Metric rows).
+- **Comparison bars** — 이전 측정과 비교 화면: 지표마다 이전 = hairline 막대, 이번 = ink 막대(각 6pt), 오른쪽 변화량 ▲N/▼N(ink `link`, 변화 없음은 muted caption). 상단 canvas-soft 카드에 이전 점수(muted `heading3`) · 변화량 · 이번 점수(`display`).

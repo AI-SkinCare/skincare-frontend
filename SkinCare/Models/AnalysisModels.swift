@@ -217,6 +217,8 @@ struct AnalysisView: Decodable, Sendable {
     let survey: Survey?
     let generation: GenerationMetadata?
     let skinScores: SkinReferenceScores?
+    /// 피부 상태 측정. `null`이면 이 기능 전에 만든 분석
+    let measurement: Measurement?
 
     var canDisplayRecommendation: Bool {
         status == .completed && recommendationStatus == .generated && recommendation != nil
@@ -225,7 +227,7 @@ struct AnalysisView: Decodable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case analysisId, status, disease, recommendationStatus, recommendation, guidance, error
-        case queuePosition, estimatedWaitSec, createdAt, completedAt, survey, generation, skinScores
+        case queuePosition, estimatedWaitSec, createdAt, completedAt, survey, generation, skinScores, measurement
     }
 
     init(from decoder: any Decoder) throws {
@@ -244,6 +246,8 @@ struct AnalysisView: Decodable, Sendable {
         survey = try container.decodeIfPresent(Survey.self, forKey: .survey)
         generation = try container.decodeIfPresent(GenerationMetadata.self, forKey: .generation)
         skinScores = try? container.decodeIfPresent(SkinReferenceScores.self, forKey: .skinScores)
+        // 측정 형식이 깨져도 분류·추천은 보여준다.
+        measurement = try? container.decodeIfPresent(Measurement.self, forKey: .measurement)
     }
 }
 
@@ -355,8 +359,38 @@ struct AnalysisListItem: Decodable, Sendable, Identifiable {
     /// COMPLETED면 추천 고민 코드, 아니면 빈 배열
     let concerns: [Concern]
     let skinConditionScore: Int?
+    /// 피부 상태 요약. 측정 전 분석은 `null`
+    let measurement: MeasurementBrief?
 
     var id: String { analysisId }
+
+    private enum CodingKeys: String, CodingKey {
+        case analysisId, createdAt, status, recommendationStatus, disease, concerns, skinConditionScore, measurement
+    }
+
+    init(analysisId: String, createdAt: Date, status: AnalysisStatus, recommendationStatus: RecommendationStatus?,
+         disease: Disease, concerns: [Concern], skinConditionScore: Int? = nil, measurement: MeasurementBrief? = nil) {
+        self.analysisId = analysisId
+        self.createdAt = createdAt
+        self.status = status
+        self.recommendationStatus = recommendationStatus
+        self.disease = disease
+        self.concerns = concerns
+        self.skinConditionScore = skinConditionScore
+        self.measurement = measurement
+    }
+
+    init(from decoder: any Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        analysisId = try fields.decode(String.self, forKey: .analysisId)
+        createdAt = try fields.decode(Date.self, forKey: .createdAt)
+        status = try fields.decode(AnalysisStatus.self, forKey: .status)
+        recommendationStatus = try fields.decodeIfPresent(RecommendationStatus.self, forKey: .recommendationStatus)
+        disease = try fields.decode(Disease.self, forKey: .disease)
+        concerns = try fields.decode([Concern].self, forKey: .concerns)
+        skinConditionScore = try fields.decodeIfPresent(Int.self, forKey: .skinConditionScore)
+        measurement = try? fields.decodeIfPresent(MeasurementBrief.self, forKey: .measurement)
+    }
 }
 
 struct PageInfo: Decodable, Sendable {
