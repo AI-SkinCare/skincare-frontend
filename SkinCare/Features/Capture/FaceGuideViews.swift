@@ -113,3 +113,66 @@ struct ShutterButton: View {
         .accessibilityHint(isEnabled ? "" : "얼굴을 원 안에 맞추면 촬영할 수 있어요")
     }
 }
+
+/// 카메라 화면의 실시간 밝기 표시: 현재 값 + 0–100 막대 위 허용 범위 + 현재 위치 + 안내.
+/// 카메라 위에 올라가므로 흰 글씨·반투명 검정 바탕을 쓴다(얼굴 안내 문구와 같은 규칙).
+struct BrightnessMeter: View {
+    let value: Int?
+
+    private var range: ClosedRange<Int> { BrightnessCheck.range }
+    private var level: BrightnessCheck.Level? { value.map(BrightnessCheck.level) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
+                Image(systemName: "sun.max").font(.system(size: 13, weight: .semibold))
+                Text("밝기").appText(.label)
+                Text(value.map(String.init) ?? "–").appText(.title).monospacedDigit()
+                    .contentTransition(.numericText())
+                Spacer()
+                Text("적정 \(range.lowerBound)–\(range.upperBound)").appText(.label).opacity(0.8)
+            }
+            bar
+            Text(level?.message ?? "밝기를 재는 중이에요")
+                .appText(.caption)
+                .opacity(level == .good ? 0.8 : 1)
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, Spacing.md)
+        .padding(.vertical, Spacing.sm)
+        .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: Radius.sm, style: .continuous))
+        .animation(.easeOut(duration: 0.15), value: value)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("밝기")
+        .accessibilityValue(value.map { "\($0), 적정 범위 \(range.lowerBound)에서 \(range.upperBound), \(BrightnessCheck.level($0).shortLabel)" }
+                            ?? "측정 중")
+        .accessibilityAddTraits(.updatesFrequently)
+        .accessibilityIdentifier("brightness-meter")
+    }
+
+    private var bar: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            let x = { (point: Int) in width * CGFloat(min(max(point, 0), 100)) / 100 }
+            ZStack(alignment: .leading) {
+                Capsule().fill(.white.opacity(0.18)).frame(height: 6)
+                // 허용 범위
+                Capsule().fill(.white.opacity(0.55))
+                    .frame(width: x(range.upperBound) - x(range.lowerBound), height: 6)
+                    .offset(x: x(range.lowerBound))
+                ForEach([range.lowerBound, range.upperBound], id: \.self) { edge in
+                    Rectangle().fill(.white).frame(width: 1.5, height: 14).offset(x: x(edge) - 0.75)
+                }
+                if let value {
+                    Circle()
+                        .fill(level == .good ? Color.white : Color.white.opacity(0.0))
+                        .overlay(Circle().strokeBorder(.white, lineWidth: 2))
+                        .frame(width: 16, height: 16)
+                        .offset(x: x(value) - 8)
+                }
+            }
+            .frame(height: 16)
+        }
+        .frame(height: 16)
+    }
+}

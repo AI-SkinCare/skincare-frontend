@@ -2,7 +2,8 @@
 import SwiftUI
 
 /// 앱 내장 전면 카메라 + 얼굴 타원 가이드 (패치 §2 SCR-05).
-/// 얼굴이 가이드 안에 일정 시간 들어와 있을 때만 셔터가 켜진다 (FaceAlignment).
+/// 얼굴이 가이드 안에 일정 시간 들어와 있고, 얼굴 영역 밝기가 허용 범위 안일 때만 셔터가 켜진다
+/// (FaceAlignment · BrightnessCheck). 밝기는 카메라 화면에 실시간으로 범위와 함께 표시한다.
 /// 촬영 결과는 메모리(Data)로만 넘기고 사진 앱이나 파일에 저장하지 않는다 (NFR-PRI-01).
 struct CameraView: View {
     var useRearCamera = false
@@ -13,6 +14,7 @@ struct CameraView: View {
     @Environment(\.openURL) private var openURL
     @State private var camera = CameraController()
     @State private var tracker = FaceTracker()
+    @State private var brightness = BrightnessTracker()
     @State private var state: CameraState = .preparing
     @State private var isCapturing = false
     @State private var flash = false
@@ -24,7 +26,7 @@ struct CameraView: View {
         case failed(String)
     }
 
-    private var canCapture: Bool { state == .ready && tracker.isStable && !isCapturing }
+    private var canCapture: Bool { state == .ready && tracker.isStable && brightness.isAcceptable && !isCapturing }
 
     var body: some View {
         ZStack {
@@ -35,7 +37,7 @@ struct CameraView: View {
                     if state == .ready {
                         CameraPreview(session: camera.session, guide: guide) { camera.setGuide(metadataRect: $0) }
                     }
-                    FaceGuideOverlay(guide: guide, isAligned: tracker.isStable)
+                    FaceGuideOverlay(guide: guide, isAligned: tracker.isStable && brightness.isAcceptable)
                 }
                 .onAppear { viewSize = proxy.size }
                 .onChange(of: proxy.size) { _, size in viewSize = size }
@@ -99,6 +101,7 @@ struct CameraView: View {
 
     private var bottomControls: some View {
         VStack(spacing: Spacing.md) {
+            if state == .ready { BrightnessMeter(value: brightness.value) }
             ShutterButton(isEnabled: canCapture, isBusy: isCapturing) {
                 Task { await capture() }
             }
@@ -159,6 +162,10 @@ struct CameraView: View {
                 let tracker = tracker
                 camera.onAlignment = { result in
                     Task { @MainActor in tracker.update(result) }
+                }
+                let brightness = brightness
+                camera.onBrightness = { percent in
+                    Task { @MainActor in brightness.update(percent: percent) }
                 }
                 try await camera.configure(position: useRearCamera ? .back : .front, side: sideView)
                 camera.start()
@@ -296,12 +303,23 @@ final class CameraController: NSObject, @unchecked Sendable {
     let session = AVCaptureSession()
     private let output = AVCapturePhotoOutput()
     private let metadataOutput = AVCaptureMetadataOutput()
+    /// 밝기 측정용 영상 프레임. 미리보기·사진과 별개로 받아 얼굴 가이드 영역 평균 밝기만 계산한다 (저장 안 함).
+    private let videoOutput = AVCaptureVideoDataOutput()
+    private let videoQueue = DispatchQueue(label: "com.aiskincare.skincare.camera.brightness")
+    private var lastBrightnessAt = CMTime.zero
     private let queue = DispatchQueue(label: "com.aiskincare.skincare.camera")
     private let lock = NSLock()
     private var continuation: CheckedContinuation<Data, Error>?
     private var guideInMetadata: CGRect?
     private var sideCapture = false
     private var alignmentHandler: (@Sendable (FaceAlignment.Result) -> Void)?
+    private var brightnessHandler: (@Sendable (Double) -> Void)?
+
+    /// 얼굴 가이드 영역 밝기 0–100 (영상 큐에서 약 6번/초 호출된다)
+    var onBrightness: (@Sendable (Double) -> Void)? {
+        get { lock.withLock { brightnessHandler } }
+        set { lock.withLock { brightnessHandler = newValue } }
+    }
 
     /// 얼굴 판정 결과 (카메라 큐에서 호출된다)
     var onAlignment: (@Sendable (FaceAlignment.Result) -> Void)? {
@@ -349,6 +367,14 @@ final class CameraController: NSObject, @unchecked Sendable {
                             connection.isVideoMirrored = position == .front
                         }
                         if connection.isVideoRotationAngleSupported(90) { connection.videoRotationAngle = 90 }
+                    }
+                    if session.canAddOutput(videoOutput) {
+                        videoOutput.videoSettings = [
+                            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
+                        ]
+                        videoOutput.alwaysDiscardsLateVideoFrames = true
+                        videoOutput.setSampleBufferDelegate(self, queue: videoQueue)
+                        session.addOutput(videoOutput)
                     }
                     if metadataOutput.availableMetadataObjectTypes.contains(.face) {
                         metadataOutput.metadataObjectTypes = [.face]
@@ -421,5 +447,27 @@ extension CameraController: AVCaptureMetadataOutputObjectsDelegate {
             )
         }
         handler(FaceAlignment.evaluate(faces: faces, guide: guide, side: side))
+    }
+}
+
+extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
+    /// 프레임마다가 아니라 약 0.15초마다 얼굴 가이드 영역(없으면 가운데)의 평균 밝기를 계산한다.
+    /// 영상 버퍼와 메타데이터 좌표는 같은 회전 전 좌표계라 가이드 사각형을 그대로 쓴다.
+    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        let time = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+        guard CMTimeGetSeconds(CMTimeSubtract(time, lastBrightnessAt)) >= 0.15 else { return }
+        lastBrightnessAt = time
+        let (guide, handler) = lock.withLock { (guideInMetadata, brightnessHandler) }
+        guard let handler, let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        CVPixelBufferLockBaseAddress(buffer, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        guard let base = CVPixelBufferGetBaseAddressOfPlane(buffer, 0) else { return }
+        let region = guide ?? CGRect(x: 0.25, y: 0.25, width: 0.5, height: 0.5)
+        guard let luma = BrightnessCheck.meanLuma(
+            plane: base.assumingMemoryBound(to: UInt8.self),
+            width: CVPixelBufferGetWidthOfPlane(buffer, 0), height: CVPixelBufferGetHeightOfPlane(buffer, 0),
+            bytesPerRow: CVPixelBufferGetBytesPerRowOfPlane(buffer, 0), region: region
+        ) else { return }
+        handler(Double(BrightnessCheck.percent(fromLuma: luma)))
     }
 }
