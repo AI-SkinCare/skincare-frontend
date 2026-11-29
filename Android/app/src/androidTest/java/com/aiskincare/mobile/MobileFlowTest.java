@@ -9,6 +9,7 @@ import android.os.SystemClock;
 import android.test.ActivityInstrumentationTestCase2;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.*;
 import org.json.JSONObject;
 import java.io.File;
@@ -21,6 +22,68 @@ import java.util.concurrent.atomic.AtomicReference;
 @SuppressWarnings("deprecation")
 public final class MobileFlowTest extends ActivityInstrumentationTestCase2<MainActivity> {
     public MobileFlowTest() { super(MainActivity.class); }
+
+    public void testDermatologyGuideWithoutLoginOrAnalysis() throws Exception {
+        getActivity();
+        await("피부 사진으로 시작해요.", 8000);
+        onUi(() -> {
+            views(EditText.class).get(0).setText("guest@example.invalid");
+            click("피부과 진료 안내");
+        });
+        dialogElement("점의 크기·색·모양이 변했거나 점에서 피가 나면 피부과 진료를 받아보세요.");
+        dialogElement("심평원 건강지도의 ‘종류별 찾기’에서 의료기관 종류와 진료과목 ‘피부과’를 먼저 선택하세요.");
+        dialogElement("현재 위치 사용을 허용하지 않아도 지역을 직접 선택할 수 있어요.");
+        assertGuideLink("가까운 피부과 찾기", "www.hira.or.kr", "/ra/hosp/getHealthMap.do");
+        assertGuideLink("진료 안내 출처 · 국가암정보센터", "www.cancer.go.kr", "/lay1/program/S1T211C223/cancer/view.do");
+        assertTrue(dialogElement("닫기").performAction(AccessibilityNodeInfo.ACTION_CLICK));
+        getInstrumentation().waitForIdleSync();
+        onUi(() -> assertEquals("guest@example.invalid", views(EditText.class).get(0).getText().toString()));
+    }
+
+    public void testDermatologyGuideReturnsToHome() throws Exception {
+        MainActivity app = getActivity();
+        JSONObject user = new JSONObject().put("id", 23001).put("nickname", "테스트");
+        onUi(() -> {
+            app.signedIn("home@example.invalid", user);
+            click("피부과 진료 안내");
+        });
+        dialogElement("가까운 피부과 찾기");
+        assertTrue(dialogElement("닫기").performAction(AccessibilityNodeInfo.ACTION_CLICK));
+        await("피부 분석 시작", 5000);
+    }
+
+    private AccessibilityNodeInfo dialogElement(String text) {
+        var automation = getInstrumentation().getUiAutomation();
+        long deadline = SystemClock.elapsedRealtime() + 5000;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            var root = automation.getRootInActiveWindow();
+            if (root != null) {
+                for (var element : root.findAccessibilityNodeInfosByText(text)) {
+                    if (text.contentEquals(element.getText())) return element;
+                }
+            }
+            SystemClock.sleep(100);
+        }
+        throw new AssertionError("Missing guide element: " + text);
+    }
+
+    private void assertGuideLink(String caption, String host, String path) {
+        var filter = new android.content.IntentFilter(Intent.ACTION_VIEW);
+        filter.addDataScheme("https");
+        filter.addDataAuthority(host, null);
+        filter.addDataPath(path, android.os.PatternMatcher.PATTERN_LITERAL);
+        var instrumentation = getInstrumentation();
+        var result = new android.app.Instrumentation.ActivityResult(Activity.RESULT_OK, null);
+        var monitor = instrumentation.addMonitor(filter, result, true);
+        try {
+            assertTrue(dialogElement(caption).performAction(AccessibilityNodeInfo.ACTION_CLICK));
+            instrumentation.waitForIdleSync();
+            assertEquals("Guide link must open the official HTTPS destination", 1, monitor.getHits());
+        } finally {
+            instrumentation.removeMonitor(monitor);
+        }
+    }
+
     public void testNewSurveyUsesPreviousBasicsAndClearsReportedSymptoms() throws Exception {
         MainActivity app=getActivity();
         var prior=new JSONObject().put("gender","female").put("ageBand","30s").put("skinType","dry")
