@@ -31,6 +31,7 @@ public final class MobileFlowTest extends ActivityInstrumentationTestCase2<MainA
             click("피부과 진료 안내");
         });
         dialogElement("점의 크기·색·모양이 변했거나 점에서 피가 나면 피부과 진료를 받아보세요.");
+        dialogElement("심평원 건강지도의 ‘종류별 찾기’에서 의료기관 종류와 진료과목 ‘피부과’를 먼저 선택하세요.");
         dialogElement("현재 위치 사용을 허용하지 않아도 지역을 직접 선택할 수 있어요.");
         assertGuideLink("가까운 피부과 찾기", "www.hira.or.kr", "/ra/hosp/getHealthMap.do");
         assertGuideLink("진료 안내 출처 · 국가암정보센터", "www.cancer.go.kr", "/lay1/program/S1T211C223/cancer/view.do");
