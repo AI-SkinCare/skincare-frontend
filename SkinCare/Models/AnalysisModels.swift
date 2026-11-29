@@ -17,6 +17,7 @@ struct Survey: Codable, Sendable, Equatable {
     var avoidIngredients: [String]?
     var symptomProfile: SymptomProfile?
     var captureView: String?
+    var skinCheck: SkinCheck?
 
     static let maxConcerns = 3
     static let maxProducts = 5
@@ -82,6 +83,7 @@ struct Survey: Codable, Sendable, Equatable {
         if copy.avoidIngredients?.isEmpty == true { copy.avoidIngredients = nil }
         if copy.note?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true { copy.note = nil }
         copy.symptomProfile = symptomProfile?.sanitized()
+        if copy.skinCheck?.hasAnswers == false { copy.skinCheck = nil }
         return copy
     }
 
@@ -90,6 +92,7 @@ struct Survey: Codable, Sendable, Equatable {
         var copy = sanitized()
         copy.symptomProfile = nil
         copy.captureView = nil
+        copy.skinCheck = nil
         return copy
     }
 }
@@ -213,6 +216,7 @@ struct AnalysisView: Decodable, Sendable {
     let completedAt: Date?
     let survey: Survey?
     let generation: GenerationMetadata?
+    let skinScores: SkinReferenceScores?
 
     var canDisplayRecommendation: Bool {
         status == .completed && recommendationStatus == .generated && recommendation != nil
@@ -221,7 +225,7 @@ struct AnalysisView: Decodable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case analysisId, status, disease, recommendationStatus, recommendation, guidance, error
-        case queuePosition, estimatedWaitSec, createdAt, completedAt, survey, generation
+        case queuePosition, estimatedWaitSec, createdAt, completedAt, survey, generation, skinScores
     }
 
     init(from decoder: any Decoder) throws {
@@ -239,6 +243,7 @@ struct AnalysisView: Decodable, Sendable {
         completedAt = try container.decodeIfPresent(Date.self, forKey: .completedAt)
         survey = try container.decodeIfPresent(Survey.self, forKey: .survey)
         generation = try container.decodeIfPresent(GenerationMetadata.self, forKey: .generation)
+        skinScores = try? container.decodeIfPresent(SkinReferenceScores.self, forKey: .skinScores)
     }
 }
 

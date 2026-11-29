@@ -41,6 +41,7 @@ struct ReportView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.xl) {
                 ClassificationHero(analysis: analysis)
+                if let scores = analysis.skinScores { SkinReferenceScoreCard(scores: scores) }
                 GuidanceBox(lines: analysis.guidance)
                 ClassificationExplanationCard(disease: analysis.disease, captureView: analysis.survey?.captureView)
                 if !analysis.disease.orderedProbabilities.isEmpty { ScoreBreakdown(disease: analysis.disease) }
@@ -52,6 +53,107 @@ struct ReportView: View {
             .padding(.horizontal, Spacing.screen)
             .padding(.top, Spacing.xs)
             .padding(.bottom, Spacing.xl)
+        }
+    }
+}
+
+private struct SkinReferenceScoreCard: View {
+    let scores: SkinReferenceScores
+
+    var body: some View {
+        let condition = valid(scores.skinCondition)
+        let hydration = valid(scores.hydration)
+        VStack(alignment: .leading, spacing: Spacing.md) {
+            SectionTitle(title: "피부 참고 점수")
+            conditionSummary(condition)
+            Hairline()
+            hydrationSummary(hydration)
+            Text("사진에서 직접 확인한 각질과 설문으로 계산했어요. 수분량은 측정 기기로 확인할 수 있어요.")
+                .appText(.bodySmall)
+                .foregroundStyle(.textMuted)
+            if condition != nil || hydration != nil {
+                DisclosureGroup {
+                    VStack(alignment: .leading, spacing: Spacing.md) {
+                        Text("100점에서 답변별 감점을 뺐어요.").appText(.caption).foregroundStyle(.textMuted)
+                        if let condition { factors("피부 상태", condition) }
+                        if let hydration { factors("수분 관리", hydration) }
+                    }
+                    .padding(.top, Spacing.sm)
+                } label: {
+                    Text("왜 이 점수인가요?").appText(.link)
+                }
+                .tint(.ink)
+            }
+        }
+        .card(.outlined, padding: Spacing.md, radius: Radius.sm)
+    }
+
+    private func valid(_ score: SkinReferenceScores.Score?) -> SkinReferenceScores.Score? {
+        guard let score, (0...100).contains(score.points) else { return nil }
+        return score
+    }
+
+    private func conditionSummary(_ score: SkinReferenceScores.Score?) -> some View {
+        HStack(spacing: Spacing.md) {
+            if let score {
+                ZStack {
+                    Circle().strokeBorder(.hairline, lineWidth: 8)
+                    Circle()
+                        .trim(from: 0, to: CGFloat(score.points) / 100)
+                        .stroke(.ink, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .padding(4)
+                    VStack(spacing: 0) {
+                        Text("\(score.points)").appText(.heading2).minimumScaleFactor(0.6)
+                        Text("/ 100점").appText(.caption).foregroundStyle(.textMuted)
+                    }
+                    .padding(8)
+                }
+                .frame(width: 100, height: 100)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(score.points)점 / 100점")
+                .accessibilityIdentifier("skin-condition-gauge")
+            }
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                Text("피부 상태 참고 점수").appText(.link).accessibilityAddTraits(.isHeader)
+                Text(score == nil ? "사진 속 건조 각질, 당김·건조함, 가려움 응답이 필요해요." : "답변에서 보고한 불편 신호가 적을수록 점수가 높아요.")
+                    .appText(.bodySmall)
+                    .foregroundStyle(.textMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func hydrationSummary(_ score: SkinReferenceScores.Score?) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            HStack {
+                Text("수분 관리 참고 점수").appText(.link).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: Spacing.xs)
+                if let score {
+                    Text("\(score.points)점 / 100점")
+                        .appText(.link)
+                        .accessibilityIdentifier("skin-hydration-score")
+                }
+            }
+            if let score {
+                ProgressView(value: Double(score.points), total: 100)
+                    .tint(.ink)
+                    .accessibilityHidden(true)
+            } else {
+                Text("사진 속 건조 각질과 당김·건조함 응답이 필요해요.")
+                    .appText(.bodySmall)
+                    .foregroundStyle(.textMuted)
+            }
+        }
+    }
+
+    private func factors(_ title: String, _ score: SkinReferenceScores.Score) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            Text(title).appText(.link)
+            ForEach(Array(score.factors.enumerated()), id: \.offset) { _, factor in
+                let change = factor.deduction == 0 ? "감점 없음" : "−\(factor.deduction)점"
+                Text("\(factor.label) · \(factor.answer) · \(change)").appText(.bodySmall)
+            }
         }
     }
 }

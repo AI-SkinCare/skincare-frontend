@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// SCR-06 설문 (FR-SUR-01). 모든 항목에 답해야 넘어간다 — 애매한 항목은 "잘 모르겠어요"(값을 보내지 않음). 추가 요청만 선택.
 struct SurveyView: View {
@@ -18,6 +19,7 @@ struct SurveyView: View {
                         .transition(.asymmetric(insertion: .move(edge: .leading).combined(with: .opacity), removal: .opacity))
                 } else {
                     ScreenHeader(title: "피부 상태와 생활 습관", subtitle: "생활 습관에는 답하거나 ‘잘 모르겠어요’를 골라 주세요. 최근 증상과 회피 성분은 선택 사항이에요.")
+                    SkinCheckQuestions(survey: $model.survey, preview: model.previewImage)
                     SurveyStepTwo(survey: $model.survey, unsure: $model.surveyUnsure)
                         .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
                 }
@@ -102,6 +104,59 @@ private struct SurveyStepOne: View {
 }
 
 // MARK: - 2단계: 현재 피부 상태와 추천에 쓰는 선택 설문
+
+private struct SkinCheckQuestions: View {
+    @Binding var survey: Survey
+    let preview: UIImage?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.md) {
+            SectionTitle(title: "피부 참고 점수", caption: "선택")
+            Text("사진을 직접 보고 답해 주세요. 판단하기 어려운 항목은 비워도 돼요.")
+                .appText(.bodySmall)
+                .foregroundStyle(.textMuted)
+            if let preview {
+                Image(uiImage: preview)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: .infinity, maxHeight: 200)
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.sm))
+                    .accessibilityLabel("이번 분석 사진 미리보기")
+                levelQuestion("사진에서 건조한 각질이 보이나요?", \.visibleFlakes, label: \.photoLabel)
+            }
+            levelQuestion("최근 일주일간 얼굴이 당기거나 건조했나요?", \.tightness, label: \.tightnessLabel)
+            SurveyQuestion(title: "최근 일주일간 얼굴이 가려웠나요?") {
+                FlowLayout {
+                    ForEach(ItchFrequency.knownCases, id: \.self) { option in
+                        let selected = survey.symptomProfile?.itch == option
+                        ChoiceChip(title: option.label, isSelected: selected) {
+                            var profile = survey.symptomProfile ?? SymptomProfile()
+                            profile.itch = selected ? nil : option
+                            survey.symptomProfile = profile.sanitized()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func levelQuestion(
+        _ title: String, _ field: WritableKeyPath<SkinCheck, SkinCheck.Level?>, label: @escaping (SkinCheck.Level) -> String
+    ) -> some View {
+        SurveyQuestion(title: title) {
+            FlowLayout {
+                ForEach(SkinCheck.Level.allCases, id: \.self) { level in
+                    let selected = survey.skinCheck?[keyPath: field] == level
+                    ChoiceChip(title: label(level), isSelected: selected) {
+                        var check = survey.skinCheck ?? SkinCheck()
+                        check[keyPath: field] = selected ? nil : level
+                        survey.skinCheck = check.hasAnswers ? check : nil
+                    }
+                }
+            }
+        }
+    }
+}
 
 private struct SurveyStepTwo: View {
     @Binding var survey: Survey
@@ -269,7 +324,6 @@ private struct SymptomProfileQuestions: View {
                 Text("최근 일주일의 상태를 골라 주세요. 답변은 이번 분석에 저장되며 현재 분류나 추천 결과에는 반영되지 않아요.")
                     .appText(.bodySmall)
                     .foregroundStyle(.textMuted)
-                question("얼굴이 가려웠나요?", \.itch, ItchFrequency.knownCases, label: \.label)
                 question("얼굴에 각질이 보였다면 어떤 느낌이었나요?", \.flaking, FlakingPattern.knownCases, label: \.label)
                 question("얼굴이 붉어졌다가 가라앉는 일이 반복됐나요?", \.recurringRedness, [true, false]) {
                     $0 ? "네" : "아니요"

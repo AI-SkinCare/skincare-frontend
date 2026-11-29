@@ -8,6 +8,7 @@ let package = Package(
     targets: [
         .target(name: "SkinCare", path: "SkinCare", sources: [
             "Models/Enums.swift", "Models/AnalysisModels.swift", "Models/AuthModels.swift", "Models/SymptomProfile.swift",
+            "Models/SkinCheck.swift",
             "Networking/APIRequest.swift", "Networking/APIError.swift", "Networking/APIClient.swift",
             "Networking/HTTPTransport.swift", "Networking/Endpoints.swift", "Networking/MultipartFormData.swift",
             "Networking/AuthTokenManager.swift", "Networking/RefreshTokenStore.swift",

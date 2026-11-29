@@ -75,6 +75,22 @@ final class MobileFlowUITests: XCTestCase {
     }
 
     @MainActor
+    func testShowsSkinScoreGaugesAndExpandsReasons() {
+        let app = launch("report-completed")
+        let condition = app.descendants(matching: .any).matching(identifier: "skin-condition-gauge").firstMatch
+        XCTAssertTrue(condition.waitForExistence(timeout: 15))
+        XCTAssertEqual(condition.label, "65점 / 100점")
+        let hydration = app.staticTexts["skin-hydration-score"]
+        XCTAssertTrue(hydration.exists)
+        XCTAssertEqual(hydration.label, "80점 / 100점")
+
+        app.buttons["왜 이 점수인가요?"].firstMatch.tap()
+        let reason = app.staticTexts["사진에서 직접 확인한 건조 각질 · 약간 보임 · −20점"].firstMatch
+        XCTAssertTrue(reason.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["설문에서 답한 가려움 · 가끔 · −20점"].firstMatch.exists)
+    }
+
+    @MainActor
     func testShowsClassificationScoreAndExplanation() {
         let app = launch("report-uncertain")
         XCTAssertTrue(app.navigationBars["분석 결과"].waitForExistence(timeout: 15))

@@ -5,6 +5,34 @@ import Testing
 private final class TestResources {}
 
 struct MobileParityTests {
+    @Test func skinCheckIsSentForThisPhotoAndClearedForTheNextAnalysis() throws {
+        var survey = Survey()
+        survey.captureView = "front"
+        survey.skinCheck = SkinCheck(visibleFlakes: .mild, tightness: SkinCheck.Level.none)
+        survey.symptomProfile = SymptomProfile(itch: .frequent)
+        let payload = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(survey.sanitized())) as? [String: Any])
+        #expect(payload["skinCheck"] as? [String: String] == ["visibleFlakes": "mild", "tightness": "none"])
+        #expect((payload["symptomProfile"] as? [String: String])?["itch"] == "frequent")
+        #expect(survey.defaultsForNewAnalysis().skinCheck == nil)
+        #expect(survey.defaultsForNewAnalysis().symptomProfile == nil)
+        survey.skinCheck = SkinCheck()
+        #expect(survey.sanitized().skinCheck == nil)
+    }
+
+    @Test func skinReferenceScoresDecodeWithoutAnIngredientRecommendation() throws {
+        let data = Data("""
+        {"analysisId":"sample","status":"WITHHELD","createdAt":"2026-11-29T03:00:00Z",
+         "disease":{"label":"정상","labelEn":"normal","confidence":0.41,"uncertain":true,"probabilities":{}},
+         "skinScores":{"hydration":{"points":80,"factors":[{"label":"사진에서 직접 확인한 건조 각질","answer":"약간 보임","deduction":20}]},
+                       "skinCondition":null}}
+        """.utf8)
+        let result = try JSONCoding.decoder().decode(AnalysisView.self, from: data)
+        #expect(result.skinScores?.hydration?.points == 80)
+        #expect(result.skinScores?.hydration?.factors.first?.deduction == 20)
+        #expect(result.skinScores?.skinCondition == nil)
+        #expect(!result.canDisplayRecommendation)
+    }
+
     @Test(arguments: ["front", "side"])
     func selectedAngleIsSentInThePhotoUpload(_ angle: String) {
         var answers = Survey()

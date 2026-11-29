@@ -167,7 +167,7 @@ private enum MockServer {
         default: break
         }
 
-        return [
+        var report: [String: Any] = [
             "analysisId": id,
             "status": status,
             "disease": classification,
@@ -185,6 +185,26 @@ private enum MockServer {
                 "concerns": ["sensitivity"], "currentProducts": ["토너", "수분크림"], "note": "볼이 자주 붉어지고 당겨요",
             ],
         ]
+        if id == MockData.completedID {
+            report["skinScores"] = [
+                "hydration": [
+                    "points": 80,
+                    "factors": [
+                        ["label": "사진에서 직접 확인한 건조 각질", "answer": "약간 보임", "deduction": 20],
+                        ["label": "설문에서 답한 당김·건조함", "answer": "없음", "deduction": 0],
+                    ],
+                ],
+                "skinCondition": [
+                    "points": 65,
+                    "factors": [
+                        ["label": "사진에서 직접 확인한 건조 각질", "answer": "약간 보임", "deduction": 15],
+                        ["label": "설문에서 답한 당김·건조함", "answer": "없음", "deduction": 0],
+                        ["label": "설문에서 답한 가려움", "answer": "가끔", "deduction": 20],
+                    ],
+                ],
+            ]
+        }
+        return report
     }
 
     private static let guidance = [

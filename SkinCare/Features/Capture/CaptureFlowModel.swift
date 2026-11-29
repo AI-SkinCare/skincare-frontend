@@ -60,8 +60,7 @@ final class CaptureFlowModel {
 
     func handlePickedImage(_ input: ConfirmedPhoto, angle: Angle) async {
         guard !isProcessingImage, captureAngle == angle else { return }
-        image = nil
-        previewImage = nil
+        discardImage()
         isProcessingImage = true
         imageError = nil
         defer { isProcessingImage = false }
@@ -161,5 +160,6 @@ final class CaptureFlowModel {
     private func discardImage() {
         image = nil
         previewImage = nil
+        survey.skinCheck = nil
     }
 }
