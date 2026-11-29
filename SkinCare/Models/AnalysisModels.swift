@@ -219,6 +219,7 @@ struct AnalysisView: Decodable, Sendable {
     let skinScores: SkinReferenceScores?
     /// 피부 상태 측정. `null`이면 이 기능 전에 만든 분석
     let measurement: Measurement?
+    let photoSkinIndex: PhotoSkinIndex?
 
     var canDisplayRecommendation: Bool {
         status == .completed && recommendationStatus == .generated && recommendation != nil
@@ -228,6 +229,7 @@ struct AnalysisView: Decodable, Sendable {
     enum CodingKeys: String, CodingKey {
         case analysisId, status, disease, recommendationStatus, recommendation, guidance, error
         case queuePosition, estimatedWaitSec, createdAt, completedAt, survey, generation, skinScores, measurement
+        case photoSkinIndex
     }
 
     init(from decoder: any Decoder) throws {
@@ -248,6 +250,7 @@ struct AnalysisView: Decodable, Sendable {
         skinScores = try? container.decodeIfPresent(SkinReferenceScores.self, forKey: .skinScores)
         // 측정 형식이 깨져도 분류·추천은 보여준다.
         measurement = try? container.decodeIfPresent(Measurement.self, forKey: .measurement)
+        photoSkinIndex = try? container.decodeIfPresent(PhotoSkinIndex.self, forKey: .photoSkinIndex)
     }
 }
 
@@ -361,15 +364,20 @@ struct AnalysisListItem: Decodable, Sendable, Identifiable {
     let skinConditionScore: Int?
     /// 피부 상태 요약. 측정 전 분석은 `null`
     let measurement: MeasurementBrief?
+    let photoSkinIndex: PhotoSkinIndex?
 
     var id: String { analysisId }
 
     private enum CodingKeys: String, CodingKey {
         case analysisId, createdAt, status, recommendationStatus, disease, concerns, skinConditionScore, measurement
+        case photoSkinIndex
     }
 
-    init(analysisId: String, createdAt: Date, status: AnalysisStatus, recommendationStatus: RecommendationStatus?,
-         disease: Disease, concerns: [Concern], skinConditionScore: Int? = nil, measurement: MeasurementBrief? = nil) {
+    init(
+        analysisId: String, createdAt: Date, status: AnalysisStatus, recommendationStatus: RecommendationStatus?,
+        disease: Disease, concerns: [Concern], skinConditionScore: Int? = nil,
+        measurement: MeasurementBrief? = nil, photoSkinIndex: PhotoSkinIndex? = nil
+    ) {
         self.analysisId = analysisId
         self.createdAt = createdAt
         self.status = status
@@ -378,6 +386,7 @@ struct AnalysisListItem: Decodable, Sendable, Identifiable {
         self.concerns = concerns
         self.skinConditionScore = skinConditionScore
         self.measurement = measurement
+        self.photoSkinIndex = photoSkinIndex
     }
 
     init(from decoder: any Decoder) throws {
@@ -390,6 +399,7 @@ struct AnalysisListItem: Decodable, Sendable, Identifiable {
         concerns = try fields.decode([Concern].self, forKey: .concerns)
         skinConditionScore = try fields.decodeIfPresent(Int.self, forKey: .skinConditionScore)
         measurement = try? fields.decodeIfPresent(MeasurementBrief.self, forKey: .measurement)
+        photoSkinIndex = try? fields.decodeIfPresent(PhotoSkinIndex.self, forKey: .photoSkinIndex)
     }
 }
 

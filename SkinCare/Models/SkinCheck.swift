@@ -42,3 +42,23 @@ struct SkinReferenceScores: Decodable, Sendable {
     let hydration: Score?
     let skinCondition: Score?
 }
+
+struct PhotoSkinIndex: Decodable, Sendable {
+    static let cheekVersion = "aihub-71645-cheek-r2-v1"
+
+    let points: Int
+    let version: String
+
+    enum CodingKeys: String, CodingKey { case points, version }
+
+    init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        points = try values.decode(Int.self, forKey: .points)
+        version = try values.decode(String.self, forKey: .version)
+        guard (0...100).contains(points), version == Self.cheekVersion else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .points, in: values, debugDescription: "Unknown or invalid photo skin index"
+            )
+        }
+    }
+}

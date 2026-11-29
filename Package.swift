@@ -8,7 +8,7 @@ let package = Package(
     targets: [
         .target(name: "SkinCare", path: "SkinCare", sources: [
             "Models/Enums.swift", "Models/AnalysisModels.swift", "Models/AuthModels.swift", "Models/SymptomProfile.swift",
-            "Models/SkinCheck.swift",
+            "Models/SkinCheck.swift", "Models/MeasurementModels.swift",
             "Networking/APIRequest.swift", "Networking/APIError.swift", "Networking/APIClient.swift",
             "Networking/HTTPTransport.swift", "Networking/Endpoints.swift", "Networking/MultipartFormData.swift",
             "Networking/AuthTokenManager.swift", "Networking/RefreshTokenStore.swift",
@@ -18,7 +18,7 @@ let package = Package(
         ], resources: [.process("Resources/Care/care-guide.json")]),
         .testTarget(name: "ContractTests", dependencies: ["SkinCare"], path: "SkinCareTests", sources: [
             "DecodingTests.swift", "APIClientTests.swift", "PollingPolicyTests.swift", "GenerationTests.swift",
-            "ClassificationExplanationTests.swift", "MobileParityTests.swift", "SurveyCompletionTests.swift"
+            "ClassificationExplanationTests.swift", "MobileParityTests.swift", "SurveyCompletionTests.swift", "MeasurementTests.swift"
         ], resources: [.process("Fixtures")])
     ]
 )

@@ -8,6 +8,21 @@ struct SkinScoreTrendView: View {
 
     let referenceDate: Date
     let currentPoints: Int?
+    var source: SkinScoreTrend.Source = .survey
+
+    private var scoreTitle: String {
+        switch source {
+        case .survey: "피부 종합 참고 점수"
+        case .photo: "사진 기반 피부 참고 점수"
+        }
+    }
+
+    private var chartIdentifier: String {
+        switch source {
+        case .survey: "skin-week-chart"
+        case .photo: "skin-photo-week-chart"
+        }
+    }
 
     var body: some View {
         Group {
@@ -29,7 +44,12 @@ struct SkinScoreTrendView: View {
         let recorded = trend.days.filter { $0.points != nil }
         return ScrollView {
             VStack(alignment: .leading, spacing: Spacing.md) {
-                SectionTitle(title: "피부 종합 참고 점수")
+                SectionTitle(title: scoreTitle)
+                if case .photo = source {
+                    Text("사진 왼쪽 볼의 탄력 추정값을 같은 모델로 비교해요.")
+                        .appText(.bodySmall)
+                        .foregroundStyle(.textMuted)
+                }
                 if let first = trend.days.first, let last = trend.days.last {
                     Text("\(first.label)–\(last.label) · 100점 만점")
                         .appText(.caption)
@@ -96,9 +116,9 @@ struct SkinScoreTrendView: View {
         }
         .frame(height: 210)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("최근 7일 피부 종합 참고 점수 그래프")
+        .accessibilityLabel("최근 7일 \(scoreTitle) 그래프")
         .accessibilityValue(recorded.compactMap { day in day.points.map { "\(day.label) \($0)점" } }.joined(separator: ", "))
-        .accessibilityIdentifier("skin-week-chart")
+        .accessibilityIdentifier(chartIdentifier)
     }
 
     private func load() async {
@@ -116,7 +136,9 @@ struct SkinScoreTrendView: View {
                 page += 1
             }
             guard !Task.isCancelled else { return }
-            trend = SkinScoreTrend(through: referenceDate, currentPoints: currentPoints, history: history, calendar: calendar)
+            trend = SkinScoreTrend(
+                through: referenceDate, currentPoints: currentPoints, history: history, source: source, calendar: calendar
+            )
         } catch {
             if !Task.isCancelled { errorMessage = error.userMessage }
         }

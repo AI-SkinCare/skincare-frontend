@@ -72,6 +72,34 @@ struct MobileParityTests {
         #expect(payload.contains(isSide ? "Content-Type: image/png" : "Content-Type: image/jpeg"))
     }
 
+    @Test func photoTrendDoesNotReadSurveyOrUnsupportedIndexVersions() throws {
+        let json = """
+        {"items":[
+          {"analysisId":"photo","createdAt":"2026-11-26T10:00:00Z","status":"WITHHELD","concerns":[],
+           "disease":{"label":"정상","labelEn":"normal","confidence":0.61,"uncertain":false,"probabilities":{}},
+           "skinConditionScore":91,"photoSkinIndex":{"points":59,"version":"aihub-71645-cheek-r2-v1"}},
+          {"analysisId":"survey","createdAt":"2026-11-27T10:00:00Z","status":"WITHHELD","concerns":[],
+           "disease":{"label":"정상","labelEn":"normal","confidence":0.61,"uncertain":false,"probabilities":{}},
+           "skinConditionScore":80},
+          {"analysisId":"unknown","createdAt":"2026-11-28T10:00:00Z","status":"WITHHELD","concerns":[],
+           "disease":{"label":"정상","labelEn":"normal","confidence":0.61,"uncertain":false,"probabilities":{}},
+           "skinConditionScore":70,"photoSkinIndex":{"points":25,"version":"unknown"}}
+        ],"page":{"page":1,"size":50,"totalItems":3,"totalPages":1}}
+        """
+        let page = try JSONCoding.decoder().decode(AnalysisPage.self, from: Data(json.utf8))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let anchor = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 29, hour: 12)))
+        let version = try #require(page.items.first?.photoSkinIndex?.version)
+        let photo = SkinScoreTrend(
+            through: anchor, currentPoints: 61, history: page.items, source: .photo(version: version), calendar: calendar
+        )
+        let survey = SkinScoreTrend(through: anchor, currentPoints: nil, history: page.items, calendar: calendar)
+        #expect(photo.days.map(\.points) == [nil, nil, nil, 59, nil, nil, 61])
+        #expect(survey.days.compactMap(\.points) == [91, 80, 70])
+        #expect(page.items[2].photoSkinIndex == nil)
+    }
+
     @Test func sideResultAndFreshSurvey() throws {
         #if SWIFT_PACKAGE
         let bundle = Bundle.module

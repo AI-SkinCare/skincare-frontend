@@ -1,6 +1,18 @@
 import Foundation
 
 struct SkinScoreTrend {
+    enum Source {
+        case survey
+        case photo(version: String)
+
+        func points(_ item: AnalysisListItem) -> Int? {
+            switch self {
+            case .survey: item.skinConditionScore
+            case let .photo(version): item.photoSkinIndex?.version == version ? item.photoSkinIndex?.points : nil
+            }
+        }
+    }
+
     struct Day: Identifiable {
         let offset: Int
         let label: String
@@ -17,12 +29,15 @@ struct SkinScoreTrend {
         return calendar.date(byAdding: .day, value: -6, to: lastDay) ?? lastDay
     }
 
-    init(through date: Date, currentPoints: Int?, history: [AnalysisListItem], calendar: Calendar = .current) {
+    init(
+        through date: Date, currentPoints: Int?, history: [AnalysisListItem],
+        source: Source = .survey, calendar: Calendar = .current
+    ) {
         let start = Self.startDate(through: date, calendar: calendar)
         let lastDay = calendar.startOfDay(for: date)
         var latest: [Date: (time: Date, points: Int)] = [:]
         for item in history where (start...date).contains(item.createdAt) {
-            guard let points = item.skinConditionScore, (0...100).contains(points) else { continue }
+            guard let points = source.points(item), (0...100).contains(points) else { continue }
             let day = calendar.startOfDay(for: item.createdAt)
             if let saved = latest[day], saved.time >= item.createdAt { continue }
             latest[day] = (item.createdAt, points)

@@ -41,6 +41,9 @@ struct ReportView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.xl) {
                 ClassificationHero(analysis: analysis)
+                if let index = analysis.photoSkinIndex {
+                    PhotoSkinIndexCard(index: index, referenceDate: analysis.createdAt)
+                }
                 if let scores = analysis.skinScores {
                     SkinReferenceScoreCard(scores: scores, referenceDate: analysis.createdAt)
                 }
