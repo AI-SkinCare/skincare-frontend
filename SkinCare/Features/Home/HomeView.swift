@@ -25,7 +25,6 @@ struct HomeView: View {
                 }
 
                 startCard
-                DermatologyGuideButton()
                 if let id = session.user?.id {
                     NavigationLink("매일 피부 기록") { DailySkinJournal(userID: id) }
                         .buttonStyle(.outline)

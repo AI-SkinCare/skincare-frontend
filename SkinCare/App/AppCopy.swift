@@ -14,12 +14,6 @@ enum AppCopy {
     static let serverMaintenance = "지금은 분석 서버 점검 중이에요. 이력은 볼 수 있어요."
     static let networkError = "인터넷 연결을 확인하고 다시 시도해 주세요."
 
-    static let dermatologyGuideTitle = "피부과 진료 안내"
-    static let moleChangeGuidance = "점의 크기·색·모양이 변했거나 점에서 피가 나면 피부과 진료를 받아보세요."
-    static let moleChangeSourceURL = URL(
-        string: "https://www.cancer.go.kr/lay1/program/S1T211C223/cancer/view.do?cancer_seq=4517&menu_seq=4528"
-    )
-
     static func commonError(requestID: String?) -> String {
         let base = "문제가 생겼어요. 잠시 후 다시 시도해 주세요."
         guard let requestID, !requestID.isEmpty else { return base }
