@@ -84,15 +84,20 @@ final class MobileFlowUITests: XCTestCase {
         XCTAssertTrue(hydration.exists)
         XCTAssertEqual(hydration.label, "80점 / 100점")
 
-        app.buttons["왜 이 점수인가요?"].firstMatch.tap()
+        let disclosure = app.buttons["왜 이 점수인가요?"].firstMatch
+        for _ in 0..<3 where !disclosure.isHittable { app.swipeUp() }
+        disclosure.tap()
         let reason = app.staticTexts["사진에서 직접 확인한 건조 각질 · 약간 보임 · −20점"].firstMatch
         XCTAssertTrue(reason.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["설문에서 답한 가려움 · 가끔 · −20점"].firstMatch.exists)
 
-        app.buttons["최근 7일 변화"].firstMatch.tap()
+        let trend = app.buttons["최근 7일 변화"].firstMatch
+        for _ in 0..<3 where !trend.isHittable { app.swipeUp() }
+        trend.tap()
         XCTAssertTrue(app.navigationBars["최근 7일 변화"].waitForExistence(timeout: 8))
         let chart = app.descendants(matching: .any).matching(identifier: "skin-week-chart").firstMatch
         XCTAssertTrue(chart.waitForExistence(timeout: 8))
+        XCTAssertTrue((chart.value as? String)?.contains("50점") == true)
         XCTAssertTrue((chart.value as? String)?.contains("65점") == true)
     }
 

@@ -111,7 +111,7 @@ private struct SkinReferenceScoreCard: View {
                         .rotationEffect(.degrees(-90))
                         .padding(4)
                     VStack(spacing: 0) {
-                        Text("\(score.points)").appText(.heading2).minimumScaleFactor(0.6)
+                        Text("\(score.points)").appText(.heading3).minimumScaleFactor(0.6)
                         Text("/ 100점").appText(.caption).foregroundStyle(.textMuted)
                     }
                     .padding(8)

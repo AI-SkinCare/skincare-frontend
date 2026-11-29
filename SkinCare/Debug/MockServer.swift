@@ -114,9 +114,11 @@ private enum MockServer {
         }
         let day: TimeInterval = 86_400
         let items: [[String: Any]] = [
-            item(MockData.completedID, Date().addingTimeInterval(-3_600), "COMPLETED", "generated", disease("아토피", 0.9), ["sensitivity"]),
+            item(MockData.completedID, Date().addingTimeInterval(-3_600), "COMPLETED", "generated",
+                 disease("아토피", 0.9), ["sensitivity"], skinConditionScore: 65),
             item(MockData.generatingID, Date().addingTimeInterval(-day * 2), "GENERATING", nil, disease("여드름", 0.82), []),
-            item(MockData.noConcernID, Date().addingTimeInterval(-day * 6), "WITHHELD", "no_concern", disease("정상", 0.9), []),
+            item(MockData.noConcernID, Date().addingTimeInterval(-day * 5), "WITHHELD", "no_concern",
+                 disease("정상", 0.9), [], skinConditionScore: 50),
             item(MockData.uncertainID, Date().addingTimeInterval(-day * 12), "WITHHELD", "uncertain", disease("아토피", 0.55), []),
             item(MockData.failedID, Date().addingTimeInterval(-day * 20), "FAILED", nil, disease("주사", 0.78), []),
             item("01MOCKOLD1000000000000000", Date().addingTimeInterval(-day * 33), "COMPLETED", "generated",
@@ -126,9 +128,11 @@ private enum MockServer {
     }
 
     private static func item(_ id: String, _ date: Date, _ status: String, _ recommendationStatus: String?,
-                             _ disease: [String: Any], _ concerns: [String]) -> [String: Any] {
-        ["analysisId": id, "createdAt": iso(date), "status": status,
-         "recommendationStatus": recommendationStatus ?? NSNull(), "disease": disease, "concerns": concerns]
+                             _ disease: [String: Any], _ concerns: [String], skinConditionScore: Int? = nil) -> [String: Any] {
+        var result: [String: Any] = ["analysisId": id, "createdAt": iso(date), "status": status,
+                                    "recommendationStatus": recommendationStatus ?? NSNull(), "disease": disease, "concerns": concerns]
+        if let skinConditionScore { result["skinConditionScore"] = skinConditionScore }
+        return result
     }
 
     /// 분석별 상태. 새로 제출한 분석은 QUEUED(5초) → GENERATING(12초) → COMPLETED로 진행한다.
