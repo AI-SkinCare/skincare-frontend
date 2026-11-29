@@ -21,7 +21,7 @@ final class MobileFlowUITests: XCTestCase {
     func testDermatologyGuideIsAvailableWhenAIIsUnavailable() {
         let app = launch("home", additionalArguments: ["-MockAIDown"])
         let analysis = app.buttons["피부 분석 시작"]
-        let disabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists AND NOT enabled"), object: analysis)
+        let disabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == YES AND enabled == NO"), object: analysis)
         wait(for: [disabled], timeout: 10)
         assertDermatologyGuide(in: app)
         XCTAssertTrue(analysis.exists)
