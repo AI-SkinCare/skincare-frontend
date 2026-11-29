@@ -95,6 +95,25 @@ enum AnalysisAPI {
     }
 }
 
+/// 피부 추적 조회 API 15·16·17 (new_new기획 §3). 모두 본인 데이터만, 새 입력 없음.
+enum TrackingAPI {
+    private static var tz: URLQueryItem { URLQueryItem(name: "tz", value: TrackingDate.timeZone.identifier) }
+
+    static func tracking(period: TrackingPeriod, metric: TrackingMetric = .overall) -> APIRequest<Tracking> {
+        APIRequest(method: .get, path: "/tracking", queryItems: [
+            URLQueryItem(name: "period", value: period.rawValue), URLQueryItem(name: "metric", value: metric.rawValue), tz,
+        ])
+    }
+
+    static func insights(period: TrackingPeriod) -> APIRequest<InsightReport> {
+        APIRequest(method: .get, path: "/insights", queryItems: [URLQueryItem(name: "period", value: period.rawValue), tz])
+    }
+
+    static func ingredientCandidates() -> APIRequest<IngredientCandidates> {
+        APIRequest(method: .get, path: "/ingredient-candidates", queryItems: [tz])
+    }
+}
+
 enum SystemAPI {
     static func status() -> APIRequest<SystemStatus> {
         APIRequest(method: .get, path: "/system/status", requiresAuth: false)

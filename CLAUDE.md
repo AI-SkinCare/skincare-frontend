@@ -14,6 +14,8 @@
 
 - **파이프라인**: Swift iOS 앱 → **Spring Boot**(기존 NestJS 아님) → FastAPI **DenseNet121 이미지 분류**(6종: 건선·아토피·여드름·정상·주사·지루) → **Qwen2.5 성분 추천**. 프론트가 Swift 앱인 것은 계획서에 공식 반영됨.
 - **제외된 기능**: 수분·탄력·색소침착·모공 4개 지표 회귀, 9개 ROI 분할, 촬영 환경 보정, 종합 점수·등급. → 앱에서 모두 제거함 (결과 리포트는 분류 + 추천 구조로 재구성, 추이 화면 삭제).
+- **new_new 기획 (2026-11-29, skincare-docs `docs/new_new기획.md`) — 피부 추적**: 탭 홈(오늘의 피부) · 추적 · 성분 · 내 정보. 기존 이력은 추적 탭 "전체 기록". 새 조회 API `GET /tracking`·`/insights`·`/ingredient-candidates`(모델 `Models/TrackingModels.swift`, 화면 `Features/Tracking/`). **새 사용자 입력 없음** — 기록 = 그날 분석의 설문 + AI 결과(읽기 전용). 로컬 일일 기록(`DailySkinJournal`)은 삭제하고 기기 파일도 지운다(`LegacyJournalCleanup`). 설문 2단계 맨 앞에 수면·사용 제품("추적에 쓰여요"), 수면은 미리 채우지 않음. 목: `-StartScreen tracking|insights|ingredients|record`, `-MockTracking rich|sparse|simultaneous|demo|empty`.
+- **촬영 밝기**: 카메라 화면에 얼굴 가이드 영역 밝기(0–100)를 실시간 표시하고 허용 범위(`BrightnessCheck.range`, 35–80) 안일 때만 셔터가 켜진다.
 - **추가 기획 (2026-11-29, skincare-docs `docs/추가기획_20261129.md`)**: 피부 상태 측정(4개 지표·종합 점수·부위 5곳)과 이전 측정 비교를 분류 **옆에 다시 추가**. 응답 `measurement`(상세)·`ListItem.measurement`(요약)·`GET /analyses/{id}/trend`. 점수·등급은 서버가 계산하고 앱은 그대로 그린다. iOS 반영: `Models/MeasurementModels.swift`, `Features/Report/SkinConditionSection.swift`·`MeasurementTrendView.swift`. 목 화면: `-StartScreen report-completed|report-demo|report-measure-failed|trend`.
 - **API 계약 (백엔드 확정, `docs/new_common/api변경사항.md`가 기준)**: `POST /api/v1/analyses`(image + survey JSON) → `GET /api/v1/analyses/{id}` 조회. 응답은 모두 `AnalysisView`. 이력·삭제·재요청·시스템 상태 API 유지, 추이 API 삭제, `deviceType` 삭제. 리프레시 토큰 본문 전달(패치 A2) 반영됨.
   - 작업 상태 `status`: `QUEUED` · `GENERATING` · `COMPLETED` · `WITHHELD`(추천 보류) · `FAILED`

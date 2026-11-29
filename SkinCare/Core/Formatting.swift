@@ -22,6 +22,14 @@ enum Formatting {
         )
     }
 
+    /// 18:12
+    static func time(_ date: Date) -> String {
+        let hour = Date.FormatStyle.Symbol.VerbatimHour.twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)
+        return date.formatted(
+            Date.VerbatimFormatStyle(format: "\(hour: hour):\(minute: .twoDigits)", timeZone: kst, calendar: calendar)
+        )
+    }
+
     /// 2026.10.15
     static func date(_ date: Date) -> String {
         date.formatted(

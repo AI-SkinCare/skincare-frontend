@@ -12,6 +12,12 @@ struct CareGuideSection: View {
                 } else if let general = catalog.diet["general"] {
                     card("식습관 메모", general, reason: "이 분류에는 별도의 식습관 자료가 없어 일반 식생활 지침을 표시해요.", source: "세계보건기구 자료")
                 }
+                if analysis.survey?.sleepHours == nil {
+                    Text("다음 촬영 때 설문에 어젯밤 수면 시간을 적어 주세요. 피부 추적에서 수면과 점수를 함께 볼 수 있어요.")
+                        .appText(.bodySmall)
+                        .foregroundStyle(.textMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 NavigationLink("식습관 자료 더 보기") {
                     SkinKnowledgeView(query: catalog.diet[analysis.disease.label] == nil ? "균형 식단" : analysis.disease.label + " 식습관")
                 }

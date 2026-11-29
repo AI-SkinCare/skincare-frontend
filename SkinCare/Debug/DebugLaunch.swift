@@ -23,6 +23,7 @@ enum DebugLaunch {
         case reportDemo = "report-demo"
         case reportMeasureFailed = "report-measure-failed"
         case trend
+        case tracking, insights, ingredients, record
         case recommendation, history, mypage
     }
 
@@ -84,7 +85,18 @@ enum DebugLaunch {
         case .trend:
             router.homePath = [.report(analysisID: MockData.completedID), .trend(analysisID: MockData.completedID)]
         case .history:
-            router.selectedTab = .history
+            router.selectedTab = .tracking
+            router.trackingPath = [.history]
+        case .tracking:
+            router.selectedTab = .tracking
+        case .insights:
+            router.selectedTab = .tracking
+            router.trackingPath = [.insights]
+        case .ingredients:
+            router.selectedTab = .ingredients
+        case .record:
+            router.selectedTab = .tracking
+            router.trackingPath = [.record(date: TrackingDate.string(Date()), analysisID: nil)]
         case .mypage:
             router.selectedTab = .myPage
         case let screen?:

@@ -1,7 +1,9 @@
 import SwiftUI
 
-/// SCR-10 이력 (FR-HIS-01, 03). 최신순 20건 단위 무한 스크롤, ⋯ 메뉴·스와이프로 삭제.
+/// 전체 기록 (기존 SCR-10 이력, FR-HIS-01, 03). 추적 탭에서 push한다 (new_new기획 §2.1).
+/// 최신순 20건 단위 무한 스크롤, ⋯ 메뉴·스와이프로 삭제.
 struct HistoryView: View {
+    var isPushed = false
     @Environment(\.api) private var api
     @Environment(AppRouter.self) private var router
     @State private var model = HistoryModel()
@@ -9,13 +11,16 @@ struct HistoryView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TabHeader(title: "이력")
-                .padding(.horizontal, Spacing.screen)
+            if !isPushed {
+                TabHeader(title: "전체 기록")
+                    .padding(.horizontal, Spacing.screen)
+            }
             content
         }
         .background(Color.canvas)
-        .navigationTitle("이력")
-        .toolbar(.hidden, for: .navigationBar)
+        .navigationTitle("전체 기록")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(isPushed ? .visible : .hidden, for: .navigationBar)
         .task { await model.reload(api: api) }
         .confirmationDialog(
             "이 분석 기록을 삭제할까요?",
@@ -38,7 +43,7 @@ struct HistoryView: View {
                 VStack(spacing: Spacing.lg) {
                     EmptyStateView(systemImage: "clock.arrow.circlepath", title: "아직 분석 기록이 없어요.",
                                    message: "분석하면 여기에 기록이 쌓여요.")
-                    Button("피부 분석 시작") { router.isCaptureFlowPresented = true }
+                    Button("첫 분석 시작") { router.isCaptureFlowPresented = true }
                         .buttonStyle(.primary)
                         .padding(.horizontal, Spacing.xxl)
                 }

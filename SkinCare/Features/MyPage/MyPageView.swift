@@ -16,7 +16,7 @@ struct MyPageView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.xl) {
-                TabHeader(title: "마이")
+                TabHeader(title: "내 정보")
                 profile
                 stats
                 menu
@@ -29,7 +29,7 @@ struct MyPageView: View {
             .padding(.bottom, Spacing.md)
         }
         .background(Color.canvas)
-        .navigationTitle("마이")
+        .navigationTitle("내 정보")
         .toolbar(.hidden, for: .navigationBar)
         .task { me = try? await api.send(UsersAPI.me()) }
         .sheet(isPresented: $showsPolicy) {

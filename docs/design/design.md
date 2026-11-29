@@ -358,4 +358,8 @@ The system is essentially shadow-free: no drop shadows appear on any card, butto
 - **Metric rows** — 지표 이름(64pt 폭) · 좋은 방향 점수 ink 막대 · 등급 텍스트. 등급은 색 없이 굵기로만: 관리 필요 = ink `link`, 보통·양호 = muted `bodySmall`. 낮을수록 좋은 지표는 막대 아래 "측정값 NN · 낮을수록 좋아요" caption.
 - **Grade dot** — 부위 맵·범례의 점: 관리 필요 = ink 채움, 보통 = text-muted 채움, 양호 = 흰 점 + text-muted 1.5pt 테두리. 선택된 점은 바깥 ink 1.5pt 링. 터치 영역 44pt.
 - **Face map** — hairline 1.5pt 타원 윤곽 위 5개 부위 점(이마·미간·양 볼·턱) + 오른쪽 범례. 아래 hairline으로 나눈 선택 부위 상세(Metric rows).
+- **Tracking chart** — 피부 추적 그래프(Swift Charts): x = 기간 전체 날짜(하루 1칸), y = 좋은 방향 점수 0–100. ink 점(선택 시 크게) + 연속한 날만 ink 선으로 잇고, 없는 날은 빈 구간. 선택 날짜는 hairline 세로선. y축 0·50·100 눈금만 hairline-soft. 홈의 7일 미니 그래프는 축 없이 64pt 높이.
+- **Product lane** — 그래프 아래 outlined 카드: 날짜(caption muted) · ▲ 추가 / ▽ 중단 + 제품명, 같은 날 여러 개면 canvas-soft "+N" 칩. 행을 누르면 그 날짜 선택.
+- **Insight cards** — 관찰(outlined 카드, 종류 `Chip`, 본문, "근거 ·" caption, 근거 기록 칩)과 다음 행동(번호 ink 원 + 문장, outlined 카드)을 다른 카드로 나눈다. 보류 사유는 canvas-soft 카드 + pause 아이콘.
+- **Brightness meter** — 카메라 위(검정 45% 바탕, 흰 글씨): "밝기 NN" + "적정 35–80", 0–100 막대에 허용 범위를 밝게, 경계 흰 세로선, 현재 값 원(범위 안 = 흰 채움, 밖 = 흰 테두리만) + 안내 문장. 범위 밖이면 셔터가 꺼진다.
 - **Comparison bars** — 이전 측정과 비교 화면: 지표마다 이전 = hairline 막대, 이번 = ink 막대(각 6pt), 오른쪽 변화량 ▲N/▼N(ink `link`, 변화 없음은 muted caption). 상단 canvas-soft 카드에 이전 점수(muted `heading3`) · 변화량 · 이번 점수(`display`).

@@ -85,6 +85,12 @@ private enum MockServer {
             return ok(analysisView(id: id))
         case "GET analyses/{id}/trend":
             return ok(trend(id: id))
+        case "GET tracking":
+            return ok(MockTracking.tracking(period: query(request, "period") ?? "7d", metric: query(request, "metric") ?? "overall"))
+        case "GET insights":
+            return ok(MockTracking.insights(period: query(request, "period") ?? "7d"))
+        case "GET ingredient-candidates":
+            return ok(MockTracking.candidates())
         default:
             return (404, json(["success": false, "error": ["code": "E4003", "message": "결과를 찾을 수 없어요."]]))
         }
@@ -175,6 +181,13 @@ private enum MockServer {
         default: break
         }
 
+        let tracked = MockTracking.record(id: id)
+        if let tracked {
+            created = tracked.createdAt
+            status = tracked.status
+            classification = disease(tracked.disease, 0.86)
+        }
+
         let isFinal = ["COMPLETED", "WITHHELD", "FAILED"].contains(status)
         var recommendationStatus: Any = NSNull()
         switch (status, id) {
@@ -196,11 +209,13 @@ private enum MockServer {
             "estimatedWaitSec": status == "QUEUED" ? 90 : NSNull(),
             "createdAt": iso(created),
             "completedAt": isFinal ? iso(created.addingTimeInterval(48)) : NSNull(),
-            "measurement": measurement(id: id),
+            "measurement": tracked.map(trackedMeasurement) ?? measurement(id: id),
             "survey": [
-                "gender": "female", "ageBand": "20s", "skinType": "dry", "sleepHours": 6,
+                "gender": "female", "ageBand": "20s", "skinType": "dry",
                 "waterIntakeLevel": "low", "sunExposureLevel": "high", "stressLevel": "medium",
-                "concerns": ["sensitivity"], "currentProducts": ["토너", "수분크림"], "note": "볼이 자주 붉어지고 당겨요",
+                "concerns": ["sensitivity"], "currentProducts": tracked?.products ?? ["토너", "수분크림"],
+                "note": "볼이 자주 붉어지고 당겨요", "sleepHours": tracked?.sleepHours ?? 6,
+                "captureView": tracked?.isSide == true ? "side" : "front",
             ],
         ]
         if id == MockData.completedID {
@@ -343,6 +358,24 @@ private enum MockServer {
         delta["overallScore"] = overall(values) - overall(before)
         return ["comparable": true, "reason": NSNull(), "current": current,
                 "previous": point(MockData.olderMeasuredID, before, Date().addingTimeInterval(-86_400 * 33)), "delta": delta]
+    }
+
+    /// 추적 목 기록의 측정. 실패는 측정 없음, 측면은 not_supported, 데모는 isDemo.
+    private static func trackedMeasurement(_ record: MockTracking.Record) -> Any {
+        if record.isSide { return emptyMeasurement("not_supported", reason: "side_capture") }
+        guard record.status != "FAILED", let overall = record.overall else { return emptyMeasurement("unavailable", reason: "ai_error") }
+        let scores = metricKeys.map { record.score($0) ?? overall }
+        let values = scores.enumerated().map { index, score in index >= 2 ? 100 - score : score }
+        return [
+            "status": "measured", "isDemo": record.isDemo, "overallScore": overall, "grade": grade(overall),
+            "summary": summary(values), "byRoi": [], "confidence": record.isDemo ? 0.0 : 0.87,
+            "modelVersion": record.isDemo ? "skin_reg_stub" : "skin_reg_v1", "unavailableReason": NSNull(),
+        ] as [String: Any]
+    }
+
+    private static func query(_ request: URLRequest, _ name: String) -> String? {
+        request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?
+            .queryItems?.first { $0.name == name }?.value
     }
 
     // MARK: - 유틸

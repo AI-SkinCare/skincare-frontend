@@ -18,7 +18,8 @@ struct SurveyView: View {
                     SurveyStepOne(survey: $model.survey, unsure: $model.surveyUnsure)
                         .transition(.asymmetric(insertion: .move(edge: .leading).combined(with: .opacity), removal: .opacity))
                 } else {
-                    ScreenHeader(title: "피부 상태와 생활 습관", subtitle: "생활 습관에는 답하거나 ‘잘 모르겠어요’를 골라 주세요. 최근 증상과 회피 성분은 선택 사항이에요.")
+                    ScreenHeader(title: "오늘의 기록", subtitle: AppCopy.surveyRecordNotice)
+                    SurveyTrackingQuestions(survey: $model.survey, unsure: $model.surveyUnsure)
                     SkinCheckQuestions(survey: $model.survey, preview: model.previewImage)
                     SurveyStepTwo(survey: $model.survey, unsure: $model.surveyUnsure)
                         .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
@@ -158,16 +159,16 @@ private struct SkinCheckQuestions: View {
     }
 }
 
-private struct SurveyStepTwo: View {
+// MARK: - 2단계 맨 앞: 추적에 쓰이는 항목 (new_new기획 §2.3) — 선택 입력
+
+private struct SurveyTrackingQuestions: View {
     @Binding var survey: Survey
     @Binding var unsure: Set<SurveyItem>
     @State private var productInput = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xl) {
-            SymptomProfileQuestions(profile: $survey.symptomProfile)
-
-            SurveyQuestion(title: "하루 수면 시간") {
+            SurveyQuestion(title: "어젯밤 수면 시간", caption: AppCopy.trackingCaption) {
                 if let hours = survey.sleepHours {
                     VStack(alignment: .leading, spacing: Spacing.sm) {
                         HStack(alignment: .firstTextBaseline) {
@@ -204,27 +205,8 @@ private struct SurveyStepTwo: View {
                 }
             }
 
-            levelQuestion("수분 섭취", item: .waterIntake, keyPath: \.waterIntakeLevel)
-            levelQuestion("자외선 노출", item: .sunExposure, keyPath: \.sunExposureLevel)
-            levelQuestion("스트레스", item: .stress, keyPath: \.stressLevel)
-
-            SurveyQuestion(title: "피부 고민", caption: "\(survey.concerns?.count ?? 0) / \(Survey.maxConcerns)") {
-                // 정상으로 분류되면 고른 고민으로 추천한다 — 고르지 않으면 추천이 보류된다 (API 변경사항 §1.3)
-                Text("정상으로 분류되면 여기서 고른 고민을 바탕으로 추천해요.")
-                    .appText(.caption)
-                    .foregroundStyle(.textMuted)
-                FlowLayout {
-                    ForEach(Concern.knownCases, id: \.self) { concern in
-                        let selected = survey.concerns?.contains(concern) == true
-                        ChoiceChip(title: concern.displayLabel, isSelected: selected) { toggle(concern) }
-                    }
-                    UnsureChip(item: .concerns, title: "없음·잘 모르겠어요", survey: $survey, unsure: $unsure)
-                }
-            }
-
-            AvoidIngredientsField(ingredients: $survey.avoidIngredients)
-
-            SurveyQuestion(title: "사용 중인 제품", caption: "\(survey.currentProducts?.count ?? 0) / \(Survey.maxProducts)") {
+            SurveyQuestion(title: "요즘 쓰는 제품",
+                           caption: "\(AppCopy.trackingCaption) · \(survey.currentProducts?.count ?? 0) / \(Survey.maxProducts)") {
                 VStack(alignment: .leading, spacing: Spacing.sm) {
                     HStack(spacing: Spacing.xs) {
                         AppTextField(placeholder: "예: 수분크림", text: $productInput)
@@ -256,6 +238,54 @@ private struct SurveyStepTwo: View {
                 }
             }
 
+        }
+    }
+
+    private var canAddProduct: Bool {
+        let trimmed = productInput.trimmingCharacters(in: .whitespaces)
+        return !trimmed.isEmpty && (survey.currentProducts?.count ?? 0) < Survey.maxProducts
+    }
+
+    private func addProduct() {
+        guard canAddProduct else { return }
+        let product = String(productInput.trimmingCharacters(in: .whitespaces).prefix(Survey.maxProductLength))
+        var products = survey.currentProducts ?? []
+        if !products.contains(product) { products.append(product) }
+        withAnimation { survey.currentProducts = products }
+        unsure.remove(.currentProducts)
+        productInput = ""
+    }
+
+}
+
+private struct SurveyStepTwo: View {
+    @Binding var survey: Survey
+    @Binding var unsure: Set<SurveyItem>
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.xl) {
+            SymptomProfileQuestions(profile: $survey.symptomProfile)
+
+            levelQuestion("수분 섭취", item: .waterIntake, keyPath: \.waterIntakeLevel)
+            levelQuestion("자외선 노출", item: .sunExposure, keyPath: \.sunExposureLevel)
+            levelQuestion("스트레스", item: .stress, keyPath: \.stressLevel)
+
+            SurveyQuestion(title: "피부 고민", caption: "\(survey.concerns?.count ?? 0) / \(Survey.maxConcerns)") {
+                // 정상으로 분류되면 고른 고민으로 추천한다 — 고르지 않으면 추천이 보류된다 (API 변경사항 §1.3)
+                Text("정상으로 분류되면 여기서 고른 고민을 바탕으로 추천해요.")
+                    .appText(.caption)
+                    .foregroundStyle(.textMuted)
+                FlowLayout {
+                    ForEach(Concern.knownCases, id: \.self) { concern in
+                        let selected = survey.concerns?.contains(concern) == true
+                        ChoiceChip(title: concern.displayLabel, isSelected: selected) { toggle(concern) }
+                    }
+                    UnsureChip(item: .concerns, title: "없음·잘 모르겠어요", survey: $survey, unsure: $unsure)
+                }
+            }
+
+            AvoidIngredientsField(ingredients: $survey.avoidIngredients)
+
             SurveyQuestion(title: "추가로 알려 주실 내용", caption: "선택 · \(survey.note?.count ?? 0) / \(Survey.maxNoteLength)") {
                 TextField("", text: noteBinding, prompt: Text("예: 여름에 번들거림이 심해요").foregroundStyle(.textFaint), axis: .vertical)
                     .lineLimit(3...6)
@@ -286,21 +316,6 @@ private struct SurveyStepTwo: View {
             get: { survey.note ?? "" },
             set: { survey.note = String($0.prefix(Survey.maxNoteLength)) }
         )
-    }
-
-    private var canAddProduct: Bool {
-        let trimmed = productInput.trimmingCharacters(in: .whitespaces)
-        return !trimmed.isEmpty && (survey.currentProducts?.count ?? 0) < Survey.maxProducts
-    }
-
-    private func addProduct() {
-        guard canAddProduct else { return }
-        let product = String(productInput.trimmingCharacters(in: .whitespaces).prefix(Survey.maxProductLength))
-        var products = survey.currentProducts ?? []
-        if !products.contains(product) { products.append(product) }
-        withAnimation { survey.currentProducts = products }
-        unsure.remove(.currentProducts)
-        productInput = ""
     }
 
     private func toggle(_ concern: Concern) {

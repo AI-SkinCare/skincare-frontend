@@ -6,6 +6,7 @@ struct SkinCareApp: App {
 
     init() {
         Appearance.apply()
+        LegacyJournalCleanup.run()
     }
 
     var body: some Scene {

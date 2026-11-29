@@ -16,6 +16,10 @@ enum AppCopy {
     static let measurementUnavailable = "이번 사진은 피부 상태를 측정하지 못했어요. 분류와 추천은 그대로 볼 수 있어요."
     static let measurementSideOnly = "피부 상태 측정은 정면 사진에서만 해요."
     static let overallScoreExplanation = "종합 점수는 4개 지표를 좋은 방향으로 맞춰 평균 낸 참고 수치예요."
+    static let insightNotice = "인사이트는 기록 사이의 관찰이며 원인이나 효과를 뜻하지 않아요."
+    static let ingredientCandidateNotice = "성분 효능 판정이 아니에요. 화장품 수준 참고 정보예요."
+    static let surveyRecordNotice = "이 답변이 오늘 기록으로 저장돼요. 지난번 답을 불러왔으니 바뀐 것만 고쳐 주세요."
+    static let trackingCaption = "추적에 쓰여요"
     static let serverMaintenance = "지금은 분석 서버 점검 중이에요. 이력은 볼 수 있어요."
     static let networkError = "인터넷 연결을 확인하고 다시 시도해 주세요."
 

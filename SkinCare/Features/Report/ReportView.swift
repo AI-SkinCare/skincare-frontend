@@ -4,6 +4,7 @@ import UIKit
 /// SCR-08 결과 리포트. 이미지 분류 참고 결과를 바로 보여주고, 추천은 진행 상태에 따라 바뀐다.
 struct ReportView: View {
     @Environment(\.api) private var api
+    @Environment(AppRouter.self) private var router
     @Environment(\.scenePhase) private var scenePhase
     @State private var model: ReportModel
 
@@ -57,6 +58,9 @@ struct ReportView: View {
                     SkinConditionSection(analysisID: analysis.analysisId, measurement: measurement)
                 }
                 RecommendationSection(model: model, analysis: analysis)
+                Button("피부 추적에서 보기") { router.showTracking(date: TrackingDate.string(analysis.createdAt)) }
+                    .buttonStyle(.outline)
+                    .accessibilityIdentifier("report-open-tracking")
             }
             .padding(.horizontal, Spacing.screen)
             .padding(.top, Spacing.xs)

@@ -93,6 +93,8 @@ struct Survey: Codable, Sendable, Equatable {
         copy.symptomProfile = nil
         copy.captureView = nil
         copy.skinCheck = nil
+        // 수면은 그날 값이어야 추적에 의미가 있어 미리 채우지 않는다 (new_new기획 §2.3).
+        copy.sleepHours = nil
         return copy
     }
 }
