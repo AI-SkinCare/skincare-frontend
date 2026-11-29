@@ -82,6 +82,33 @@ final class MobileFlowUITests: XCTestCase {
     }
 
     @MainActor
+    func testShowsSkinScoreGaugesAndExpandsReasons() {
+        let app = launch("report-completed")
+        let condition = app.descendants(matching: .any).matching(identifier: "skin-condition-gauge").firstMatch
+        XCTAssertTrue(condition.waitForExistence(timeout: 15))
+        XCTAssertEqual(condition.label, "65점 / 100점")
+        let hydration = app.staticTexts["skin-hydration-score"]
+        XCTAssertTrue(hydration.exists)
+        XCTAssertEqual(hydration.label, "80점 / 100점")
+
+        let disclosure = app.buttons["왜 이 점수인가요?"].firstMatch
+        for _ in 0..<3 where !disclosure.isHittable { app.swipeUp() }
+        disclosure.tap()
+        let reason = app.staticTexts["사진에서 직접 확인한 건조 각질 · 약간 보임 · −20점"].firstMatch
+        XCTAssertTrue(reason.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["설문에서 답한 가려움 · 가끔 · −20점"].firstMatch.exists)
+
+        let trend = app.buttons["최근 7일 변화"].firstMatch
+        for _ in 0..<3 where !trend.isHittable { app.swipeUp() }
+        trend.tap()
+        XCTAssertTrue(app.navigationBars["최근 7일 변화"].waitForExistence(timeout: 8))
+        let chart = app.descendants(matching: .any).matching(identifier: "skin-week-chart").firstMatch
+        XCTAssertTrue(chart.waitForExistence(timeout: 8))
+        XCTAssertTrue((chart.value as? String)?.contains("50점") == true)
+        XCTAssertTrue((chart.value as? String)?.contains("65점") == true)
+    }
+
+    @MainActor
     func testShowsClassificationScoreAndExplanation() {
         let app = launch("report-uncertain")
         XCTAssertTrue(app.navigationBars["분석 결과"].waitForExistence(timeout: 15))
