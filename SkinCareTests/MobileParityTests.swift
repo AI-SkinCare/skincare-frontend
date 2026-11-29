@@ -33,6 +33,28 @@ struct MobileParityTests {
         #expect(!result.canDisplayRecommendation)
     }
 
+    @Test func weeklySkinTrendKeepsOnlyTheLatestScoredAnalysisEachDay() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let disease = Disease(label: "정상", labelEn: .normal, confidence: 0.22, uncertain: true, probabilities: [:])
+        func item(_ day: Int, _ hour: Int, _ points: Int?) throws -> AnalysisListItem {
+            let time = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: day, hour: hour)))
+            return AnalysisListItem(analysisId: "\(day)-\(hour)", createdAt: time, status: .withheld,
+                                    recommendationStatus: .uncertain, disease: disease, concerns: [],
+                                    skinConditionScore: points)
+        }
+        let history = try [
+            item(29, 15, 90), item(29, 9, 60), item(27, 9, 500), item(26, 9, 66),
+            item(25, 9, nil), item(24, 9, 0), item(23, 12, 75), item(23, 8, 70), item(22, 9, 99),
+        ]
+        let anchor = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 29, hour: 12)))
+        let week = SkinScoreTrend(through: anchor, currentPoints: 65, history: history, calendar: calendar)
+        #expect(week.days.map(\.points) == [75, 0, nil, 66, nil, nil, 65])
+        #expect(week.days.first?.label == "11/23")
+        #expect(week.days[0].segment == week.days[1].segment)
+        #expect(week.days[1].segment != week.days[3].segment)
+    }
+
     @Test(arguments: ["front", "side"])
     func selectedAngleIsSentInThePhotoUpload(_ angle: String) {
         var answers = Survey()

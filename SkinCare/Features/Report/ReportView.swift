@@ -41,7 +41,9 @@ struct ReportView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.xl) {
                 ClassificationHero(analysis: analysis)
-                if let scores = analysis.skinScores { SkinReferenceScoreCard(scores: scores) }
+                if let scores = analysis.skinScores {
+                    SkinReferenceScoreCard(scores: scores, referenceDate: analysis.createdAt)
+                }
                 GuidanceBox(lines: analysis.guidance)
                 ClassificationExplanationCard(disease: analysis.disease, captureView: analysis.survey?.captureView)
                 if !analysis.disease.orderedProbabilities.isEmpty { ScoreBreakdown(disease: analysis.disease) }
@@ -59,6 +61,7 @@ struct ReportView: View {
 
 private struct SkinReferenceScoreCard: View {
     let scores: SkinReferenceScores
+    let referenceDate: Date
 
     var body: some View {
         let condition = valid(scores.skinCondition)
@@ -75,7 +78,7 @@ private struct SkinReferenceScoreCard: View {
                 DisclosureGroup {
                     VStack(alignment: .leading, spacing: Spacing.md) {
                         Text("100점에서 답변별 감점을 뺐어요.").appText(.caption).foregroundStyle(.textMuted)
-                        if let condition { factors("피부 상태", condition) }
+                        if let condition { factors("피부 종합", condition) }
                         if let hydration { factors("수분 관리", hydration) }
                     }
                     .padding(.top, Spacing.sm)
@@ -84,6 +87,10 @@ private struct SkinReferenceScoreCard: View {
                 }
                 .tint(.ink)
             }
+            NavigationLink("최근 7일 변화") {
+                SkinScoreTrendView(referenceDate: referenceDate, currentPoints: condition?.points)
+            }
+            .buttonStyle(.outline)
         }
         .card(.outlined, padding: Spacing.md, radius: Radius.sm)
     }
@@ -115,7 +122,7 @@ private struct SkinReferenceScoreCard: View {
                 .accessibilityIdentifier("skin-condition-gauge")
             }
             VStack(alignment: .leading, spacing: Spacing.xs) {
-                Text("피부 상태 참고 점수").appText(.link).accessibilityAddTraits(.isHeader)
+                Text("피부 종합 참고 점수").appText(.link).accessibilityAddTraits(.isHeader)
                 Text(score == nil ? "사진 속 건조 각질, 당김·건조함, 가려움 응답이 필요해요." : "답변에서 보고한 불편 신호가 적을수록 점수가 높아요.")
                     .appText(.bodySmall)
                     .foregroundStyle(.textMuted)

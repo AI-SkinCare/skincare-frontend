@@ -354,6 +354,7 @@ struct AnalysisListItem: Decodable, Sendable, Identifiable {
     let disease: Disease
     /// COMPLETED면 추천 고민 코드, 아니면 빈 배열
     let concerns: [Concern]
+    let skinConditionScore: Int?
 
     var id: String { analysisId }
 }

@@ -88,6 +88,12 @@ final class MobileFlowUITests: XCTestCase {
         let reason = app.staticTexts["사진에서 직접 확인한 건조 각질 · 약간 보임 · −20점"].firstMatch
         XCTAssertTrue(reason.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["설문에서 답한 가려움 · 가끔 · −20점"].firstMatch.exists)
+
+        app.buttons["최근 7일 변화"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["최근 7일 변화"].waitForExistence(timeout: 8))
+        let chart = app.descendants(matching: .any).matching(identifier: "skin-week-chart").firstMatch
+        XCTAssertTrue(chart.waitForExistence(timeout: 8))
+        XCTAssertTrue((chart.value as? String)?.contains("65점") == true)
     }
 
     @MainActor

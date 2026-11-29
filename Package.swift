@@ -13,6 +13,7 @@ let package = Package(
             "Networking/HTTPTransport.swift", "Networking/Endpoints.swift", "Networking/MultipartFormData.swift",
             "Networking/AuthTokenManager.swift", "Networking/RefreshTokenStore.swift",
             "Core/AnalysisDisplay.swift", "Core/PollingPolicy.swift", "Core/Formatting.swift", "Core/CareCatalog.swift",
+            "Core/SkinScoreTrend.swift",
             "App/AppCopy.swift", "App/AppConfig.swift"
         ], resources: [.process("Resources/Care/care-guide.json")]),
         .testTarget(name: "ContractTests", dependencies: ["SkinCare"], path: "SkinCareTests", sources: [
