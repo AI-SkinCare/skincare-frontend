@@ -5,16 +5,6 @@ import Testing
 private final class TestResources {}
 
 struct MobileParityTests {
-    @Test func dermatologyGuideUsesNationalCancerInformation() throws {
-        let source = try #require(AppCopy.moleChangeSourceURL)
-        #expect(source.host == "www.cancer.go.kr")
-        #expect(source.scheme == "https")
-        #expect(source.query == "cancer_seq=4517&menu_seq=4528")
-        for detail in ["크기", "색", "모양", "피가 나면", "피부과 진료"] {
-            #expect(AppCopy.moleChangeGuidance.contains(detail))
-        }
-    }
-
     @Test(arguments: ["front", "side"])
     func selectedAngleIsSentInThePhotoUpload(_ angle: String) {
         var answers = Survey()

@@ -51,7 +51,6 @@ struct LoginView: View {
                     header
                     form
                     actions
-                    DermatologyGuideButton()
                     Spacer(minLength: 0)
                     footnote
                 }
