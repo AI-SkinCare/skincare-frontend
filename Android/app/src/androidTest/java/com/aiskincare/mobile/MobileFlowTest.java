@@ -21,6 +21,18 @@ import java.util.concurrent.atomic.AtomicReference;
 @SuppressWarnings("deprecation")
 public final class MobileFlowTest extends ActivityInstrumentationTestCase2<MainActivity> {
     public MobileFlowTest() { super(MainActivity.class); }
+
+    public void testHomeHidesKnowledgeSearch() throws Exception {
+        MainActivity app = getActivity();
+        JSONObject user = new JSONObject().put("id", 23001).put("nickname", "테스트");
+        onUi(() -> app.signedIn("home@example.invalid", user));
+        await("매일 피부 기록", 5000);
+        onUi(() -> {
+            for (Button button : views(Button.class)) {
+                assertFalse(button.getText().toString().equals("피부 자료 검색"));
+            }
+        });
+    }
     public void testNewSurveyUsesPreviousBasicsAndClearsReportedSymptoms() throws Exception {
         MainActivity app=getActivity();
         var prior=new JSONObject().put("gender","female").put("ageBand","30s").put("skinType","dry")
@@ -259,8 +271,10 @@ public final class MobileFlowTest extends ActivityInstrumentationTestCase2<MainA
                 List<EditText> fields = views(EditText.class);
                 fields.get(0).setText(email); fields.get(1).setText(password); click("로그인");
             });
-            await("피부 자료 검색", 15000);
-            onUi(() -> { click("피부 자료 검색"); views(EditText.class).get(0).setText("나트륨 영양표시"); click("검색"); });
+            await("매일 피부 기록", 15000);
+            onUi(() -> { click("매일 피부 기록"); click("점수 계산 근거"); });
+            await("답변 출처 · SkinCare · 앱 계산 방식", 20000);
+            onUi(() -> { views(EditText.class).get(0).setText("나트륨 영양표시"); click("검색"); });
             await("답변 출처 · 식품의약품안전처 · 식품안전나라", 20000);
             onUi(() -> { views(Spinner.class).get(0).setSelection(1); views(EditText.class).get(0).setText("세라마이드"); });
             onUi(() -> click("검색"));
@@ -270,8 +284,6 @@ public final class MobileFlowTest extends ActivityInstrumentationTestCase2<MainA
             await("미국 제품 라벨 · openFDA", 15000);
             onUi(() -> { views(EditText.class).get(0).setText("기차시간표"); click("검색"); });
             await("선택한 자료에서 질문에 맞는 근거를 찾지 못했어요. 성분명이나 다른 검색어로 찾아보세요.", 12000);
-            onUi(() -> { getActivity().onBackPressed(); click("매일 피부 기록"); click("점수 계산 근거"); });
-            await("답변 출처 · SkinCare · 앱 계산 방식", 20000);
             onUi(() -> getActivity().onBackPressed());
             await("날짜별 변화", 3000);
             JSONObject report = new JSONObject().put("status", "COMPLETED")

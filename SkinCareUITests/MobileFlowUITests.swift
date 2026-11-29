@@ -10,6 +10,14 @@ final class MobileFlowUITests: XCTestCase {
     }
 
     @MainActor
+    func testHomeHidesKnowledgeSearch() {
+        let app = launch("home")
+        XCTAssertTrue(app.buttons["피부 분석 시작"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["매일 피부 기록"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["피부 자료 검색"].exists)
+    }
+
+    @MainActor
     func testCaptureRequiresExplicitAngleBeforeOpeningPhotoSources() {
         let app = launch("capture")
         let front = app.buttons["정면"].firstMatch
@@ -47,15 +55,14 @@ final class MobileFlowUITests: XCTestCase {
     @MainActor
     func testSearchShowsCitedPassage() {
         let app = launch("home")
-        let open = app.buttons["피부 자료 검색"].firstMatch
-        XCTAssertTrue(open.waitForExistence(timeout: 12))
-        if !open.isHittable { app.swipeUp() }
-        open.tap()
-        let field = app.textFields["성분명이나 질문 입력"]
-        XCTAssertTrue(field.waitForExistence(timeout: 6))
-        field.tap()
-        field.typeText("diary")
-        app.buttons["knowledge-search-submit"].tap()
+        let journal = app.buttons["매일 피부 기록"].firstMatch
+        XCTAssertTrue(journal.waitForExistence(timeout: 12))
+        if !journal.isHittable { app.swipeUp() }
+        journal.tap()
+        let basis = app.buttons["점수 계산 근거"].firstMatch
+        for _ in 0..<4 where !(basis.exists && basis.isHittable) { app.swipeUp() }
+        basis.tap()
+        XCTAssertTrue(app.textFields["성분명이나 질문 입력"].waitForExistence(timeout: 6))
         let answer = app.staticTexts["사용한 제품과 피부 편안함을 같은 날짜에 기록할 수 있어요."]
         XCTAssertTrue(answer.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
         let citation = app.descendants(matching: .any).matching(identifier: "knowledge-answer-source").firstMatch

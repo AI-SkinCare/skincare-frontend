@@ -409,7 +409,6 @@ public final class MainActivity extends Activity {
                 14, MUTED, 400, 0, 12);
         addAction(start, "피부 분석 시작", true, this::startCapture);
         if (userId > 0) button("매일 피부 기록", false, this::diary);
-        if (userId > 0) button("피부 자료 검색", false, this::knowledge);
 
         LinearLayout recentHeader = style.row();
         recentHeader.addView(style.text("최근 결과", 20, INK, 700), new LinearLayout.LayoutParams(0, -2, 1));
@@ -457,10 +456,6 @@ public final class MainActivity extends Activity {
         String account = android.util.Base64.encodeToString(server.getBytes(java.nio.charset.StandardCharsets.UTF_8),
                 android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP);
         return getSharedPreferences("diary-" + account + "-" + userId, MODE_PRIVATE);
-    }
-
-    private void knowledge() {
-        knowledge("", 0, this::home);
     }
 
     private void knowledge(String initial, int initialKind, Runnable back) {
