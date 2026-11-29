@@ -37,7 +37,6 @@ import static com.aiskincare.mobile.AppStyle.*;
 
 public final class MainActivity extends Activity {
     private static final String DERMATOLOGY_GUIDE_TITLE = "피부과 진료 안내";
-    private static final String DERMATOLOGY_MAP_URL = "https://www.hira.or.kr/ra/hosp/getHealthMap.do?pgmid=HIRAA030002010000";
     private static final String MOLE_CHANGE_SOURCE_URL =
             "https://www.cancer.go.kr/lay1/program/S1T211C223/cancer/view.do?cancer_seq=4517&menu_seq=4528";
 
@@ -460,13 +459,6 @@ public final class MainActivity extends Activity {
         TextView guidance = label(body, "점의 크기·색·모양이 변했거나 점에서 피가 나면 피부과 진료를 받아보세요.",
                 19, INK, 700, 0, 12);
         guidance.setAccessibilityHeading(true);
-        LinearLayout search = card(body, false, 16);
-        label(search, "심평원 건강지도의 ‘종류별 찾기’에서 의료기관 종류와 진료과목 ‘피부과’를 먼저 선택하세요.",
-                15, MUTED, 400, 0, 8);
-        label(search, "지도에서 시·도와 세부 지역을 선택한 뒤 ‘확인’을 누르세요. 현재 위치로도 찾을 수 있어요.",
-                15, MUTED, 400, 0, 8);
-        label(search, "현재 위치 사용을 허용하지 않아도 지역을 직접 선택할 수 있어요.", 15, MUTED, 400, 0, 6);
-        addAction(search, "가까운 피부과 찾기", true, () -> openWebPage(DERMATOLOGY_MAP_URL));
         sourceLink(body, "진료 안내 출처 · 국가암정보센터", MOLE_CHANGE_SOURCE_URL);
         new AlertDialog.Builder(this).setTitle(DERMATOLOGY_GUIDE_TITLE)
                 .setView(content).setPositiveButton("닫기", null).show();
@@ -1619,12 +1611,10 @@ public final class MainActivity extends Activity {
 
     private void sourceLink(LinearLayout owner, String caption, String url) {
         if (!validCitation(url)) return;
-        owner.addView(link(caption, () -> openWebPage(url)));
-    }
-
-    private void openWebPage(String url) {
-        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
-        catch (android.content.ActivityNotFoundException unavailable) { notice(url); }
+        owner.addView(link(caption, () -> {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
+            catch (android.content.ActivityNotFoundException unavailable) { notice(url); }
+        }));
     }
 
     private void careCards(JSONObject value, JSONArray ingredients, CareGuide guides, Runnable back) {
