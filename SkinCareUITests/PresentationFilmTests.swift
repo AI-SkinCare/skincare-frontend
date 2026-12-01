@@ -45,9 +45,14 @@ final class PresentationFilmTests: XCTestCase {
         XCTAssertTrue(photo.waitForExistence(timeout: 12))
         photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let use = capture.buttons["이 사진 사용"].firstMatch
-        XCTAssertTrue(use.waitForExistence(timeout: 10))
+        XCTAssertTrue(use.waitForExistence(timeout: 15))
+        let ready = NSPredicate(format: "enabled == true AND hittable == true")
+        let canConfirm = XCTNSPredicateExpectation(predicate: ready, object: use)
+        XCTAssertEqual(XCTWaiter.wait(for: [canConfirm], timeout: 120), .completed)
         mark("align")
         use.tap()
+        let next = capture.buttons["다음"].firstMatch
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: ready, object: next)], timeout: 45), .completed)
         mark("preview")
     }
 

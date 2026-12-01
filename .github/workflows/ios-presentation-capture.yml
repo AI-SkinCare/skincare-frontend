@@ -30,7 +30,7 @@ jobs:
           recorder=$!
           sleep 2
           status=0
-          xcodebuild test-without-building -project SkinCare.xcodeproj -scheme SkinCare -destination "id=$SIM_ID" -derivedDataPath "$RUNNER_TEMP/build" -parallel-testing-enabled NO -testLanguage ko -testRegion KR -only-testing:SkinCareUITests/PresentationFilmTests -resultBundlePath "$RUNNER_TEMP/demo.xcresult" CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/test.log" 2>&1 || status=$?
+          xcodebuild test-without-building -project SkinCare.xcodeproj -scheme SkinCare -destination "id=$SIM_ID" -derivedDataPath "$RUNNER_TEMP/build" -parallel-testing-enabled NO -testLanguage ko -testRegion KR -only-testing:SkinCareUITests/PresentationFilmTests/test01Capture -resultBundlePath "$RUNNER_TEMP/demo.xcresult" CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/test.log" 2>&1 || status=$?
           kill -INT "$recorder"
           wait "$recorder" || true
           grep -E 'Test Case| error:|TEST (SUCCEEDED|FAILED)' "$RUNNER_TEMP/test.log" | tail -25 || true
