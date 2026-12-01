@@ -35,6 +35,8 @@ final class CaptureDialog extends Dialog implements SurfaceHolder.Callback {
     private final Consumer<String> onError;
     private final SurfaceView preview;
     private final Button shutter;
+    private final TextView brightness;
+    private double smoothedBrightness = Double.NaN;
     private Camera camera;
     private final boolean side;
     private FaceDetector detector;
@@ -91,6 +93,13 @@ final class CaptureDialog extends Dialog implements SurfaceHolder.Callback {
         FrameLayout.LayoutParams closePlacement = new FrameLayout.LayoutParams(style.dp(48), style.dp(48), Gravity.TOP | Gravity.END);
         closePlacement.setMargins(0, style.dp(12), style.dp(12), 0);
         frame.addView(close, closePlacement);
+        brightness = style.text("밝기를 재는 중이에요", 15, Color.WHITE, 600);
+        brightness.setGravity(Gravity.CENTER);
+        brightness.setBackground(style.surface(0xcc171717, 16, false));
+        brightness.setPadding(style.dp(12), style.dp(8), style.dp(12), style.dp(8));
+        FrameLayout.LayoutParams meter = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        meter.bottomMargin = style.dp(128);
+        frame.addView(brightness, meter);
         shutter = style.button("", 68);
         shutter.setContentDescription("사진 촬영");
         shutter.setEnabled(false);
@@ -160,6 +169,14 @@ final class CaptureDialog extends Dialog implements SurfaceHolder.Callback {
         long now=SystemClock.elapsedRealtime();
         if (camera!=source || detector==null || capturing || processing || now-lastFrame<120) return;
         processing=true; lastFrame=now;
+        // NV21 starts with one luma byte per pixel. Sample the central guide on the uncropped preview.
+        int percent = centralBrightness(data, size.width, size.height);
+        smoothedBrightness = Double.isNaN(smoothedBrightness) ? percent : .35 * percent + .65 * smoothedBrightness;
+        int light = (int) Math.round(smoothedBrightness);
+        boolean usableLight = percent >= 0 && light >= 35 && light <= 80;
+        String level = light < 35 ? "어두움" : light > 80 ? "밝음" : "적정";
+        brightness.setText("밝기  " + light + " / 100  ·  " + level + "  ·  허용 35–80");
+        if (!usableLight) shutter.setEnabled(false);
         var image=InputImage.fromByteArray(data.clone(),size.width,size.height,rotation,InputImage.IMAGE_FORMAT_NV21);
         detector.process(image).addOnCompleteListener(result->{
             processing=false;
@@ -179,11 +196,24 @@ final class CaptureDialog extends Dialog implements SurfaceHolder.Callback {
                         face.getHeadEulerAngleY(),face.getHeadEulerAngleZ(),side);
             }
             long stamp=SystemClock.elapsedRealtime();
+            aligned = aligned && usableLight;
             if(!aligned || stamp-lastReady>1000) alignedSince=0;
             if(aligned){ if(alignedSince==0) alignedSince=stamp; lastReady=stamp; }
             shutter.setEnabled(aligned && stamp-alignedSince>=500);
         });
     }
+    static int centralBrightness(byte[] nv21, int width, int height) {
+        if (width < 2 || height < 2 || (long) width * height > nv21.length) return -1;
+        long sum = 0, count = 0;
+        for (int y = height / 4; y < 3 * height / 4; y += 8) {
+            for (int x = width / 4; x < 3 * width / 4; x += 8) {
+                sum += nv21[y * width + x] & 255;
+                count++;
+            }
+        }
+        return count == 0 ? -1 : (int) Math.round(sum * 100.0 / (count * 255.0));
+    }
+
     private void fail() {
         dismiss(); onError.accept("선택한 카메라를 열지 못했어요. 다른 카메라나 앨범을 이용해 주세요.");
     }

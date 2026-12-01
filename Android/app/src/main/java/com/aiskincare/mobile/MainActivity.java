@@ -103,6 +103,7 @@ public final class MainActivity extends Activity {
         }
         version++; pendingReport=null; main.removeCallbacksAndMessages(null); busy = false; screen = id;
         if (!"report".equals(id) && !"recommendation".equals(id)) currentReport = null;
+        if (!id.equals("record") && !id.equals("report") && !id.equals("recommendation")) recordDetail = null;
         root = style.column();
         root.setBackgroundColor(WHITE);
         root.setOnApplyWindowInsetsListener((v, i) -> {
@@ -214,9 +215,9 @@ public final class MainActivity extends Activity {
         separator(bar);
         LinearLayout row = style.row();
         bar.addView(row, -1, -2);
-        String[] ids = {"home", "history", "my"};
-        String[] titles = {"홈", "이력", "마이"};
-        Runnable[] callbacks = {this::home, () -> history(1), this::myPage};
+        String[] ids = {"home", "tracking", "ingredients", "my"};
+        String[] titles = {"홈", "추적", "성분", "내 정보"};
+        Runnable[] callbacks = {this::home, () -> tracking("7d", "overall"), this::candidates, this::myPage};
         for (int i = 0; i < ids.length; i++) {
             boolean active = ids[i].equals(selectedTab);
             int color = active ? INK : MUTED;
@@ -391,7 +392,7 @@ public final class MainActivity extends Activity {
     private void home() {
         page("home", null);
         LinearLayout heading = style.row();
-        TextView title = style.text("홈", 30, INK, 700);
+        TextView title = style.text("오늘의 피부", 30, INK, 700);
         heading.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         heading.addView(style.brand(32), dp(32), dp(32));
         page.addView(heading, -1, dp(47));
@@ -399,49 +400,297 @@ public final class MainActivity extends Activity {
         label(page, date, 14, MUTED, 400, 15, 6);
         String greeting = nickname.isEmpty() ? "오늘 피부는 어떤가요." : nickname + "님, 오늘 피부는 어떤가요.";
         label(page, greeting, 24, INK, 700, 0, 20);
-        LinearLayout start = card(page, false, 20);
-        View symbol = style.glyph("camera", INK);
-        symbol.setPadding(dp(12), dp(12), dp(12), dp(12));
-        symbol.setBackground(style.surface(WHITE, 24, false));
-        start.addView(symbol, dp(46), dp(46));
-        label(start, "사진 한 장이면 충분해요.", 24, INK, 700, 14, 5);
-        label(start, "정면 또는 측면 사진과 간단한 설문으로 피부 이미지를\n분류하고 맞는 성분을 추천해요.",
-                14, MUTED, 400, 0, 12);
-        addAction(start, "피부 분석 시작", true, this::startCapture);
-        if (userId > 0) button("매일 피부 기록", false, this::diary);
-
-        LinearLayout recentHeader = style.row();
-        recentHeader.addView(style.text("최근 결과", 20, INK, 700), new LinearLayout.LayoutParams(0, -2, 1));
-        recentHeader.addView(link("전체 보기", () -> history(1)));
-        page.addView(recentHeader);
+        LinearLayout statusBanner = style.column();
+        page.addView(statusBanner);
+        LinearLayout content = style.column();
+        page.addView(content);
         LinearLayout recent = style.column();
-        page.addView(recent);
-        LinearLayout placeholder = card(recent, true, 17);
-        label(placeholder, "최근 분석 결과를 불러오고 있어요.", 14, MUTED, 400, 2, 2);
-        label(page, "이렇게 분석해요", 20, INK, 700, 13, 12);
-        LinearLayout guide = card(page, true, 14);
-        infoRow(guide, "camera", "사진 촬영", "정면이나 한쪽 볼이 보이는 사진을 준비해 주세요.");
-        separator(guide);
-        infoRow(guide, "scan", "피부 이미지 분류", "정상 포함 여섯 가지 유형의 분류 점수를 확인해요.");
-        separator(guide);
-        infoRow(guide, "list", "맞춤 성분 추천", "설문과 분석 결과를 바탕으로 관리법을 추천해요.");
+        content.addView(recent);
+        label(recent, "최근 분석", 20, INK, 700, 0, 10);
+        label(recent, "불러오는 중…", 14, MUTED, 400, 0, 12);
+        LinearLayout mini = style.column();
+        content.addView(mini);
+        Button takePhoto = button("오늘 사진 찍기", true, this::startCapture);
+        List<Button> captureActions = new ArrayList<>();
+        captureActions.add(takePhoto);
+        Button explore = button("피부 추적 보기", false, () -> tracking("7d", "overall"));
         tabs("home");
-        final int owner = version;
+        loadPanel(recent, () -> api.history(1), result -> {
+            recent.removeAllViews();
+            JSONObject item = rows(result, "items").optJSONObject(0);
+            if (item != null) {
+                label(recent, "최근 분석", 20, INK, 700, 0, 12);
+                historyRow(recent, item, "home");
+                loadPanel(mini, () -> api.tracking("7d", "overall"), week -> {
+                    if (rows(week, "points").length() < 2) return;
+                    LinearLayout panel = card(mini, true, 16);
+                    label(panel, "최근 7일 종합 점수", 17, INK, 600, 0, 6);
+                    panel.addView(new SkinTrackingChart(this, week, true, "종합"), -1, dp(75));
+                    panel.setOnClickListener(v -> tracking("7d", "overall"));
+                }, false);
+            } else {
+                takePhoto.setVisibility(View.GONE);
+                explore.setVisibility(View.GONE);
+                LinearLayout intro = card(recent, false, 20);
+                label(intro, "첫 사진을 찍어 볼까요?", 22, INK, 700, 0, 8);
+                label(intro, "찍은 날마다 설문과 AI 결과가 기록으로 쌓여 피부 변화를 볼 수 있어요.", 14, MUTED, 400, 0, 12);
+                for (String tip : new String[]{"정면에서 얼굴 전체가 보이게", "밝은 곳에서, 그림자 없이", "화장을 지운 맨얼굴로"})
+                    label(intro, "✓   " + tip, 14, INK, 500, 2, 4);
+                Button first = addAction(intro, "첫 분석 시작", true, this::startCapture);
+                style.primary(first, takePhoto.isEnabled());
+                captureActions.add(first);
+                label(recent, "이렇게 분석해요", 20, INK, 700, 10, 12);
+                LinearLayout guide = card(recent, true, 14);
+                infoRow(guide, "camera", "얼굴 사진 촬영", "정면·측면 중 하나를 고르고 얼굴 전체가 보이게 찍어요.");
+                separator(guide);
+                infoRow(guide, "scan", "6종 이미지 분류", "건선 · 아토피 · 여드름 · 정상 · 주사 · 지루 중 가장 가까운 결과를 보여줘요.");
+                separator(guide);
+                infoRow(guide, "list", "성분 · 관리법 추천", "분류 결과와 설문을 바탕으로 맞는 성분과 루틴을 추천해요.");
+            }
+        }, true);
+        loadPanel(statusBanner, api::systemStatus, status -> {
+            if (status.optBoolean("aiAvailable", true)) return;
+            label(card(statusBanner, false, 16), "지금은 분석 서버 점검 중이에요. 기록은 볼 수 있어요.", 14, INK, 500, 0, 0);
+            for (Button capture : captureActions) style.primary(capture, false);
+        }, false);
+    }
+
+    private static JSONArray rows(JSONObject data, String key) {
+        JSONArray list = data.optJSONArray(key);
+        return list == null ? new JSONArray() : list;
+    }
+
+    /** Loading a read-only panel never locks navigation; ignore replies after leaving the page. */
+    private void loadPanel(LinearLayout panel, Callable<JSONObject> request, Consumer<JSONObject> render, boolean showError) {
+        int owner = version;
         worker.submit(() -> {
-            JSONObject response;
-            try { response = api.history(1); } catch (Exception unavailable) { response = null; }
-            JSONObject result = response;
-            main.post(() -> {
-                if (owner != version || isDestroyed()) return;
-                recent.removeAllViews();
-                JSONArray entries = result == null ? null : result.optJSONArray("items");
-                JSONObject item = entries == null ? null : entries.optJSONObject(0);
-                if (item == null) {
-                    label(card(recent, true, 17), result == null ? "최근 결과는 이력에서 다시 확인해 주세요."
-                            : "아직 분석 결과가 없어요.", 14, MUTED, 400, 2, 2);
-                } else historyRow(recent, item, "home");
-            });
+            try {
+                JSONObject result = request.call();
+                main.post(() -> { if (owner == version && !isDestroyed()) render.accept(result); });
+            } catch (Exception error) {
+                main.post(() -> {
+                    if (owner != version || isDestroyed() || !showError) return;
+                    panel.removeAllViews();
+                    label(panel, "기록을 불러오지 못했어요.", 15, MUTED, 500, 8, 4);
+                    addAction(panel, "다시 시도", false, () -> {
+                        panel.removeAllViews();
+                        loadPanel(panel, request, render, true);
+                    });
+                });
+            }
         });
+    }
+
+    private String trackingPeriod = "7d", trackingMetric = "overall";
+    private static final String[] METRICS = {"overall", "moisture", "elasticity", "pigmentation", "pore"};
+    private static final String[] METRIC_NAMES = {"종합", "수분", "탄력", "색소침착", "모공"};
+
+    private void tracking(String period, String metric) {
+        trackingPeriod = period;
+        trackingMetric = metric;
+        page("tracking", "피부 추적");
+        LinearLayout periods = style.row();
+        periods.setBackground(style.surface(SOFT, 24, false));
+        page.addView(periods);
+        for (String choice : new String[]{"7d", "30d"}) {
+            Button button = action(choice.equals("7d") ? "7일" : "30일", choice.equals(period), () -> tracking(choice, metric));
+            button.setSelected(choice.equals(period));
+            periods.addView(button, new LinearLayout.LayoutParams(0, dp(44), 1));
+        }
+        LinearLayout content = style.column();
+        page.addView(content);
+        loadPanel(content, () -> api.tracking(period, metric), data -> renderTracking(content, data, period, metric), true);
+        button("AI 인사이트", false, () -> insights(period));
+        button("전체 기록", false, () -> history(1));
+        tabs("tracking");
+    }
+
+    void renderTracking(LinearLayout content, JSONObject data, String period, String metric) {
+        HorizontalScrollView strip = new HorizontalScrollView(this);
+        strip.setHorizontalScrollBarEnabled(false);
+        LinearLayout chips = style.row();
+        strip.addView(chips); content.addView(strip);
+        String metricName = "종합";
+        for (int i = 0; i < METRICS.length; i++) {
+            String key = METRICS[i];
+            boolean available = key.equals("overall");
+            JSONArray options = rows(data, "metrics");
+            for (int k = 0; k < options.length(); k++) {
+                JSONObject option = options.optJSONObject(k);
+                if (option != null && key.equals(option.optString("code"))) available = option.optBoolean("available");
+            }
+            Button chip = action(METRIC_NAMES[i], key.equals(metric), () -> tracking(period, key));
+            chip.setEnabled(available);
+            chip.setAlpha(available ? 1f : .4f);
+            chip.setSelected(key.equals(metric));
+            chips.addView(chip);
+            if (key.equals(metric)) metricName = METRIC_NAMES[i];
+        }
+        LinearLayout chart = card(content, true, 16);
+        label(chart, metricName + " 점수", 17, INK, 600, 0, 3);
+        label(chart, data.optString("from") + " – " + data.optString("to"), 12, MUTED, 400, 0, 6);
+        SkinTrackingChart graph = new SkinTrackingChart(this, data, false, metricName);
+        if (graph.hasPoints()) chart.addView(graph, -1, dp(156));
+        else label(chart, "이 기간에는 피부 점수가 있는 기록이 없어요.", 14, MUTED, 400, 10, 12);
+        label(chart, "점이 없는 날은 기록이 없거나 그래프에 쓰지 않은 기록(실패·데모·측면)이에요.", 13, MUTED, 400, 6, 0);
+        JSONArray events = rows(data, "productEvents");
+        if (events.length() > 0) {
+            LinearLayout changes = card(content, true, 16);
+            label(changes, "제품 변화", 17, INK, 600, 0, 6);
+            for (int i = 0; i < events.length(); i++) {
+                JSONObject event = events.optJSONObject(i);
+                if (event == null) continue;
+                String kind = event.optString("type");
+                if (!kind.equals("added") && !kind.equals("stopped")) continue;
+                label(changes, event.optString("date") + "    " + event.optString("product") + (kind.equals("added") ? " 추가" : " 중단"), 14, INK, 500, 4, 4);
+            }
+        }
+        JSONArray days = rows(data, "days");
+        if (days.length() == 0) { addAction(content, "첫 분석 시작", true, this::startCapture); return; }
+        label(content, "기록한 날", 18, INK, 600, 4, 8);
+        for (int i = days.length() - 1; i >= 0; i--) {
+            JSONObject day = days.optJSONObject(i);
+            if (day == null) continue;
+            JSONArray analyses = rows(day, "analyses");
+            for (int k = 0; k < analyses.length(); k++) {
+                JSONObject item = analyses.optJSONObject(k);
+                if (item == null || item.isNull("analysisId")) continue;
+                String suffix = item.optBoolean("valid") && !item.isNull("overallScore") ? " · 종합 " + item.optInt("overallScore") + "점" : "";
+                addAction(content, day.optString("date") + suffix, false, () -> task(() -> api.detail(item.getString("analysisId")), detail -> {
+                    recordDay(day.optString("date"), detail);
+                }));
+            }
+        }
+    }
+
+    private String recordDate;
+    private JSONObject recordDetail;
+
+    private void recordDay(String date, JSONObject detail) {
+        recordDate = date;
+        recordDetail = detail;
+        page("record", null);
+        toolbar(date, () -> tracking(trackingPeriod, trackingMetric), "피부 추적", null);
+        label(page, "이 날 분석을 시작할 때 낸 설문과 AI 결과예요.", 14, MUTED, 400, 4, 16);
+        label(page, "AI 결과", 20, INK, 700, 0, 8);
+        LinearLayout panel = card(page, true, 16);
+        JSONObject disease = detail.optJSONObject("disease");
+        if (disease != null) {
+            label(panel, disease.optString("label"), 22, INK, 700, 0, 4);
+            String points = ClassificationDisplay.points(disease.optDouble("confidence", Double.NaN));
+            if (points != null) label(panel, "모델 분류 점수 " + points, 14, MUTED, 400, 2, 6);
+        }
+        measurement(panel, detail.optJSONObject("measurement"));
+        addAction(panel, "결과 리포트 보기", false, () -> { reportBack = "record"; openReport(detail); });
+        JSONObject survey = detail.optJSONObject("survey");
+        if (survey != null) {
+            label(page, "그날 설문", 20, INK, 700, 8, 8);
+            LinearLayout facts = card(page, true, 16);
+            label(facts, "어젯밤 수면 시간", 15, INK, 600, 0, 4);
+            label(facts, survey.isNull("sleepHours") ? "응답 없음" : survey.optInt("sleepHours") + "시간", 15, MUTED, 400, 0, 8);
+            label(facts, "요즘 쓰는 제품", 15, INK, 600, 0, 4);
+            JSONArray products = rows(survey, "currentProducts");
+            label(facts, products.length() == 0 ? "기록된 제품 없음" : listText(products), 15, MUTED, 400, 0, 4);
+        }
+    }
+
+    private void measurement(LinearLayout owner, JSONObject data) {
+        if (data == null) return;
+        int total = data.optInt("overallScore", -1);
+        if (!"measured".equals(data.optString("status")) || total < 0 || total > 100) {
+            label(owner, "이번 사진에는 피부 상태 측정값이 없어요.", 14, MUTED, 400, 4, 6);
+            return;
+        }
+        boolean demo = data.optBoolean("isDemo");
+        label(owner, demo ? "피부 상태 · 데모 값" : "피부 상태", 17, INK, 600, 4, 5);
+        if (demo) label(owner, "측정 모델 준비 중이라 예시 수치를 보여 드려요. 실제 피부 상태와 관계없어요.", 14, MUTED, 400, 0, 6);
+        label(owner, "종합 " + total + "점 / 100점", 21, INK, 700, 0, 8);
+        JSONArray summary = rows(data, "summary");
+        for (int i = 0; i < summary.length(); i++) {
+            JSONObject metric = summary.optJSONObject(i);
+            if (metric == null) continue;
+            int index = java.util.Arrays.asList(METRICS).indexOf(metric.optString("metric"));
+            int score = metric.optInt("score", -1);
+            if (index <= 0 || score < 0 || score > 100) continue;
+            label(owner, METRIC_NAMES[index] + "    " + score + "점", 14, INK, 500, 6, 3);
+            meter(owner, score / 100.0);
+        }
+    }
+
+    private void insights(String period) {
+        page("insights", null);
+        toolbar("AI 인사이트", () -> tracking(period, trackingMetric), "피부 추적", null);
+        label(page, "인사이트는 기록 사이의 관찰이며 원인이나 효과를 뜻하지 않아요.", 14, MUTED, 400, 8, 12);
+        LinearLayout content = style.column(); page.addView(content);
+        loadPanel(content, () -> api.insights(period), data -> {
+            boolean generated = "generated".equals(data.optString("status")) && rows(data, "observations").length() > 0;
+            label(content, generated ? "기록에서 발견한 변화" : "판단 보류", 20, INK, 600, 4, 8);
+            JSONArray items = rows(data, generated ? "observations" : "withheldReasons");
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject item = items.optJSONObject(i);
+                if (item != null) label(card(content, true, 16), item.optString(generated ? "text" : "message"), 15, INK, 500, 0, 0);
+            }
+            if (rows(data, "nextActions").length() > 0) {
+                label(content, "다음 행동", 18, INK, 600, 8, 4); lines(content, rows(data, "nextActions"));
+            }
+        }, true);
+    }
+
+    private void candidates() {
+        page("ingredients", "내 성분 후보");
+        label(page, "성분 효능 판정이 아니에요. 화장품 수준 참고 정보예요.", 13, MUTED, 400, 0, 12);
+        LinearLayout content = style.column(); page.addView(content);
+        loadPanel(content, api::candidateIngredients, data -> renderCandidates(content, data), true);
+        tabs("ingredients");
+    }
+
+    void renderCandidates(LinearLayout content, JSONObject data) {
+        JSONArray candidates = rows(data, "candidates"), unmatched = rows(data, "unmatchedProducts");
+        if (candidates.length() + unmatched.length() == 0) {
+            label(card(content, true, 18), "정리할 성분이 아직 없어요.", 17, INK, 600, 0, 4);
+            addAction(content, "오늘 사진 찍기", true, this::startCapture);
+        }
+        for (int i = 0; i < candidates.length(); i++) {
+            JSONObject item = candidates.optJSONObject(i);
+            if (item == null) continue;
+            LinearLayout panel = card(content, true, 16);
+            label(panel, item.optString("ingredient"), 21, INK, 700, 0, 4);
+            label(panel, "watch".equals(item.optString("status")) ? "계속 살펴볼 성분" : "보류", 14, INK, 600, 0, 4);
+            String hold = switch (item.optString("holdReason")) {
+                case "insufficient_records" -> "기록이 부족해요";
+                case "avoid_listed" -> "피할 성분과 겹쳐요";
+                case "simultaneous_changes" -> "같은 기간 바뀐 제품이 여럿이에요";
+                default -> "";
+            };
+            if (!hold.isEmpty()) label(panel, "보류 사유 · " + hold, 14, INK, 500, 0, 4);
+            label(panel, item.optString("reason"), 14, MUTED, 400, 0, 4);
+            JSONArray products = rows(item, "products");
+            if (products.length() == 0) continue;
+            LinearLayout evidence = style.column();
+            TextView toggle = link("근거 보기", () -> {});
+            toggle.setOnClickListener(v -> {
+                boolean show = evidence.getVisibility() == View.GONE;
+                evidence.setVisibility(show ? View.VISIBLE : View.GONE);
+                toggle.setText(show ? "근거 접기" : "근거 보기");
+            });
+            panel.addView(toggle); panel.addView(evidence); evidence.setVisibility(View.GONE);
+            for (int k = 0; k < products.length(); k++) {
+                JSONObject product = products.optJSONObject(k);
+                if (product == null) continue;
+                label(evidence, product.optString("name"), 15, INK, 600, 4, 2);
+                if (!product.isNull("matchedProduct")) label(evidence, "전성분 제품 · " + product.optString("matchedProduct"), 13, MUTED, 400, 2, 2);
+                label(evidence, "그 기간 분석 " + product.optInt("analysisCount") + "건", 13, MUTED, 400, 2, 4);
+            }
+        }
+        if (unmatched.length() > 0) {
+            LinearLayout panel = card(content, true, 16);
+            label(panel, "연결하지 못한 제품", 17, INK, 600, 0, 6);
+            for (int i = 0; i < unmatched.length(); i++) {
+                JSONObject item = unmatched.optJSONObject(i);
+                if (item != null) label(panel, item.optString("name"), 14, MUTED, 400, 2, 2);
+            }
+            label(panel, "이 제품은 성분 판단에 쓰지 않아요.", 13, MUTED, 400, 4, 0);
+        }
     }
 
     void signedIn(String address, JSONObject user) {
@@ -517,7 +766,7 @@ public final class MainActivity extends Activity {
 
     private void diary() {
         page("diary", null);
-        toolbar("매일 피부 기록", this::home, "홈", null);
+        toolbar("매일 피부 기록", this::myPage, "내 정보", null);
         LocalDate today = LocalDate.now();
         var prefs = journal();
         var entries = new java.util.TreeMap<String, JSONObject>(java.util.Comparator.reverseOrder());
@@ -598,7 +847,7 @@ public final class MainActivity extends Activity {
     }
 
     private void myPage() {
-        page("my", "마이");
+        page("my", "내 정보");
         LinearLayout profile = style.row();
         String initial = nickname.trim().isEmpty() ? "" : nickname.substring(0, nickname.offsetByCodePoints(0, 1));
         TextView avatar = style.text(initial, 24, WHITE, 700);
@@ -621,6 +870,7 @@ public final class MainActivity extends Activity {
         divider.setBackgroundColor(LINE);
         stats.addView(divider, dp(1), dp(32));
         TextView since = profileStat(stats, "함께한 날");
+        if (userId > 0) button("매일 피부 기록", false, this::diary);
         label(page, "설정", 20, INK, 700, 12, 3);
         LinearLayout menu = card(page, true, 14);
         label(menu, "개인정보 처리방침   ·   준비 중", 14, MUTED, 400, 9, 10);
@@ -1095,8 +1345,27 @@ public final class MainActivity extends Activity {
         page("optional", null);
         toolbar("", this::survey, "이전 단계", this::closeCapture);
         stepIndicator(true);
-        hero("피부 상태와 생활 습관", "생활 습관에는 답하거나 ‘잘 모르겠어요’를 골라 주세요. 최근 증상과 회피 성분은 선택 사항이에요.");
+        hero("오늘의 기록", "이 답변이 오늘 기록으로 저장돼요. 지난번 답을 불러왔으니 바뀐 것만 고쳐 주세요.");
         unsureButtons.clear();
+        EditText hours = draftField("sleep", "어젯밤 수면 시간", "0~14시간", InputType.TYPE_CLASS_NUMBER);
+        unsureOption("sleep", "수면 시간", hours);
+        EditText products = draftField("products", "요즘 쓰는 제품", "최대 5개 · 쉼표로 구분", InputType.TYPE_CLASS_TEXT);
+        unsureOption("products", "사용 중인 제품", products);
+        label(page, "피부 참고 점수", 20, INK, 700, 12, 4);
+        label(page, "사진을 직접 보고 답해 주세요. 판단하기 어려운 항목은 비워도 돼요.", 14, MUTED, 400, 0, 6);
+        JSONObject skinCheck = draft.optJSONObject("skinCheck");
+        if (skinCheck == null) { skinCheck = new JSONObject(); put(draft, "skinCheck", skinCheck); }
+        if (photo != null && photo.preview != null) {
+            ImageView preview = new ImageView(this);
+            preview.setImageBitmap(photo.preview);
+            preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            preview.setContentDescription("이번 분석 사진 미리보기");
+            page.addView(preview, -1, dp(160));
+            choices(skinCheck, "visibleFlakes", "사진에서 건조한 각질이 보이나요?", false, 3,
+                    new String[]{"각질 없음", "약간 보임", "뚜렷하게 보임"}, new Object[]{"none", "mild", "marked"}, null);
+        }
+        choices(skinCheck, "tightness", "최근 일주일간 얼굴이 당기거나 건조했나요?", false, 3,
+                new String[]{"당김 없음", "가끔 당김", "자주 당김"}, new Object[]{"none", "mild", "marked"}, null);
         label(page, "최근 피부 상태", 20, INK, 700, 2, 3);
         label(page, "이번 촬영의 자가 응답으로 기록해요. 현재 이미지 분류에는 사진만 사용해요.",
                 14, MUTED, 400, 0, 9);
@@ -1119,8 +1388,6 @@ public final class MainActivity extends Activity {
                 new String[]{"이마","머리카락 경계·두피","눈썹 주변","코 주변","볼","턱"},
                 new String[]{"forehead","hairline_scalp","eyebrows","around_nose","cheeks","jaw_chin"});
         label(page, "생활 습관", 20, INK, 700, 13, 3);
-        EditText hours = draftField("sleep", "하루 수면 시간", "0~14시간", InputType.TYPE_CLASS_NUMBER);
-        unsureOption("sleep", "수면 시간", hours);
         Object[] levels = {"low","medium","high",null};
         choices(draft, "waterIntakeLevel", "물 섭취량", false, 4, new String[]{"적음","보통","많음","잘 모르겠어요"}, levels, null);
         choices(draft, "sunExposureLevel", "햇빛 노출", false, 4, new String[]{"낮음","보통","높음","잘 모르겠어요"}, levels, null);
@@ -1130,8 +1397,6 @@ public final class MainActivity extends Activity {
                 new String[]{"pigmentation","pore","wrinkle","acne","redness","dryness","sagging","sensitivity"});
         unsureOption("concerns", "피부 고민", null);
         EditText avoid = draftField("avoid", "피하고 싶은 성분", "쉼표로 구분", InputType.TYPE_CLASS_TEXT);
-        EditText products = draftField("products", "사용 중인 제품", "최대 5개 · 쉼표로 구분", InputType.TYPE_CLASS_TEXT);
-        unsureOption("products", "사용 중인 제품", products);
         EditText note = draftField("note", "추가로 알려 주실 내용", "예: 여름에 번들거림이 심해요", InputType.TYPE_CLASS_TEXT);
         submitSurvey = footer("분석 시작", () -> submit(avoid, hours, products, note));
         refreshSurveyButton();
@@ -1184,6 +1449,8 @@ public final class MainActivity extends Activity {
         try {
             answer = new JSONObject(draft.toString());
             put(answer, "captureView", captureAngle.apiValue);
+            JSONObject skinCheck = answer.optJSONObject("skinCheck");
+            if (skinCheck != null && skinCheck.length() == 0) answer.remove("skinCheck");
             JSONObject symptoms = answer.optJSONObject("symptomProfile");
             if (symptoms != null && symptoms.length() == 0) answer.remove("symptomProfile");
             answer.remove("avoidIngredients");
@@ -1214,8 +1481,8 @@ public final class MainActivity extends Activity {
     }
     private void history(int index) {
         historyPage = index;
-        page("history", "이력");
-        tabs("history");
+        page("history", null);
+        toolbar("전체 기록", () -> tracking(trackingPeriod, trackingMetric), "피부 추적", null);
         task(() -> api.history(index), list -> {
             JSONArray rows = list.optJSONArray("items");
             if (rows == null || rows.length() == 0) {
@@ -1253,6 +1520,8 @@ public final class MainActivity extends Activity {
         String title = disease == null ? "피부 분석" : disease.optString("label", "피부 분석");
         label(words, date, 12, MUTED, 400, 0, 4);
         label(words, title, 17, INK, 600, 0, 3);
+        String points = disease == null ? null : ClassificationDisplay.points(disease.optDouble("confidence", Double.NaN));
+        if (points != null) label(words, "모델 분류 점수 " + points + " / 100점", 13, MUTED, 400, 0, 4);
         label(words, stateName(item.optString("status")), 13, MUTED, 500, 0, 0);
         row.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
         row.addView(style.text("›", 24, MUTED, 400));
@@ -1301,6 +1570,8 @@ public final class MainActivity extends Activity {
 
     private void backFromReport() {
         if ("history".equals(reportBack)) history(historyPage);
+        else if ("record".equals(reportBack) && recordDetail != null) recordDay(recordDate, recordDetail);
+        else if ("tracking".equals(reportBack)) tracking(trackingPeriod, trackingMetric);
         else home();
     }
 
@@ -1336,6 +1607,7 @@ public final class MainActivity extends Activity {
             if (disease.optBoolean("uncertain"))
                 label(result, "판단 보류 · 분류 점수가 낮아 결과가 불확실해요.", 14, MUTED, 500, 10, 0);
             label(page, "이미지 분류 참고 결과이며 의학적 진단이 아닙니다.", 13, MUTED, 400, 5, 13);
+            reportScores(value);
             var candidates = ClassificationDisplay.candidates(disease);
             classificationExplanation(disease, captureView, candidates);
             if (!candidates.isEmpty()) {
@@ -1347,6 +1619,7 @@ public final class MainActivity extends Activity {
                 }
             }
         }
+        if (!value.isNull("measurement")) measurement(card(page, true, 16), value.optJSONObject("measurement"));
         lines(page, value.optJSONArray("guidance"));
         String status = value.optString("status"), id = value.optString("analysisId");
         label(page, "맞춤 추천", 20, INK, 700, 13, 10);
@@ -1393,8 +1666,50 @@ public final class MainActivity extends Activity {
                 if (foreground) main.postDelayed(() -> poll(id), elapsed < 180000 ? 3000 : 10000);
             } else addAction(update, "상태 다시 확인", false, () -> { pollStart = SystemClock.elapsedRealtime(); poll(id); });
         }
+        button("피부 추적에서 보기", false, () -> tracking("7d", "overall"));
         button("지난 분석 보기", false, () -> history(1));
         button("새 사진 분석", false, this::startCapture);
+    }
+
+    private void reportScores(JSONObject value) {
+        JSONObject photoIndex = value.optJSONObject("photoSkinIndex");
+        if (photoIndex != null && "aihub-71645-cheek-r2-v1".equals(photoIndex.optString("version"))) {
+            int points = photoIndex.optInt("points", -1);
+            if (points >= 0 && points <= 100) {
+                LinearLayout panel = card(page, true, 16);
+                label(panel, "사진 기반 피부 참고 점수", 18, INK, 600, 0, 4);
+                label(panel, points + " / 100점", 23, INK, 700, 0, 5);
+                meter(panel, points / 100.0);
+                label(panel, "사진 왼쪽 볼의 탄력 추정값을 100점 만점으로 환산했어요.", 14, MUTED, 400, 5, 0);
+            }
+        }
+        JSONObject scores = value.optJSONObject("skinScores");
+        if (scores == null) return;
+        LinearLayout panel = card(page, true, 16);
+        label(panel, "피부 참고 점수", 18, INK, 600, 0, 8);
+        for (String key : new String[]{"skinCondition", "hydration"}) {
+            JSONObject score = scores.optJSONObject(key);
+            String name = key.equals("skinCondition") ? "피부 상태 참고 점수" : "수분 관리 참고 점수";
+            int points = score == null ? -1 : score.optInt("points", -1);
+            label(panel, name, 15, INK, 600, 4, 4);
+            if (points < 0 || points > 100) {
+                label(panel, "점수를 계산할 응답이 부족해요.", 14, MUTED, 400, 0, 4);
+                continue;
+            }
+            label(panel, points + "점 / 100점", 20, INK, 700, 2, 4);
+            meter(panel, points / 100.0);
+            JSONArray factors = rows(score, "factors");
+            if (factors.length() > 0) {
+                LinearLayout reason = disclosure(panel, name + " 계산 근거");
+                for (int n = 0; n < factors.length(); n++) {
+                    JSONObject factor = factors.optJSONObject(n);
+                    if (factor == null) continue;
+                    int deduction = factor.optInt("deduction");
+                    label(reason, factor.optString("label") + " · " + factor.optString("answer") + " · "
+                            + (deduction == 0 ? "감점 없음" : "−" + deduction + "점"), 14, MUTED, 400, 2, 4);
+                }
+            }
+        }
     }
 
     private void classificationExplanation(JSONObject disease, String captureView, List<ClassificationDisplay.Candidate> candidates) {
@@ -1702,7 +2017,9 @@ public final class MainActivity extends Activity {
             case "align": case "survey": capture(); break;
             case "optional": survey(); break;
             case "knowledge": if (knowledgeReturn != null) knowledgeReturn.run(); else home(); break;
-            case "history": case "my": case "diary": home(); break;
+            case "record": case "insights": case "history": tracking(trackingPeriod, trackingMetric); break;
+            case "diary": myPage(); break;
+            case "tracking": case "ingredients": case "my": home(); break;
             case "report": backFromReport(); break;
             case "recommendation": report(currentReport); break;
             default: super.onBackPressed();

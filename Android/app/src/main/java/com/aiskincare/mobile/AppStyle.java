@@ -151,6 +151,21 @@ final class AppStyle {
                         canvas.drawLine(10, 15, 14, 15, paint);
                         canvas.drawLine(14, 15, 14, 21, paint);
                         break;
+                    case "tracking":
+                        canvas.drawLine(3, 3, 3, 20, paint);
+                        canvas.drawLine(3, 20, 22, 20, paint);
+                        canvas.drawLine(6, 15, 11, 10, paint);
+                        canvas.drawLine(11, 10, 15, 13, paint);
+                        canvas.drawLine(15, 13, 21, 5, paint);
+                        break;
+                    case "ingredients":
+                        android.graphics.Path drop = new android.graphics.Path();
+                        drop.moveTo(12, 2);
+                        drop.cubicTo(10, 7, 5, 11, 5, 15);
+                        drop.cubicTo(5, 24, 19, 24, 19, 15);
+                        drop.cubicTo(19, 11, 14, 7, 12, 2);
+                        canvas.drawPath(drop, paint);
+                        break;
                     case "history":
                         canvas.drawCircle(12, 12, 8.5f, paint);
                         canvas.drawLine(12, 7, 12, 12, paint);

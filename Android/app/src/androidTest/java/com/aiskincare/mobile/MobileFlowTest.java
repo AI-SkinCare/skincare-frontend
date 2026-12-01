@@ -26,7 +26,7 @@ public final class MobileFlowTest extends ActivityInstrumentationTestCase2<MainA
         MainActivity app = getActivity();
         JSONObject user = new JSONObject().put("id", 23001).put("nickname", "테스트");
         onUi(() -> app.signedIn("home@example.invalid", user));
-        await("매일 피부 기록", 5000);
+        await("오늘의 피부", 5000);
         onUi(() -> {
             for (Button button : views(Button.class)) {
                 assertFalse(button.getText().toString().equals("피부 자료 검색"));
@@ -155,7 +155,7 @@ public final class MobileFlowTest extends ActivityInstrumentationTestCase2<MainA
             onUi(() -> {
                 app.signedIn("diary@example.invalid", owner);
                 app.journal().edit().clear().putString(earlier, "{\"score\":4,\"product\":\"\"}").commit();
-                click("매일 피부 기록");
+                tab("내 정보"); click("매일 피부 기록");
                 views(Spinner.class).get(0).setSelection(8);
                 views(EditText.class).get(0).setText("샘플 보습제");
                 click("오늘 기록 저장");
@@ -167,9 +167,9 @@ public final class MobileFlowTest extends ActivityInstrumentationTestCase2<MainA
             await(earlier + " 대비 1점 하락", 4000);
             await("3점 − 4점 = -1점", 4000);
             assertEquals(2, app.journal().getAll().size());
-            onUi(() -> { app.signedIn("other@example.invalid", other); click("매일 피부 기록"); });
+            onUi(() -> { app.signedIn("other@example.invalid", other); tab("내 정보"); click("매일 피부 기록"); });
             await("첫 기록부터 날짜별로 쌓여요.", 4000);
-            onUi(() -> { app.signedIn("diary@example.invalid", owner); click("매일 피부 기록"); });
+            onUi(() -> { app.signedIn("diary@example.invalid", owner); tab("내 정보"); click("매일 피부 기록"); });
             await(earlier + " 대비 1점 하락", 4000);
         } finally {
             onUi(() -> { app.signedIn("diary@example.invalid", owner); app.journal().edit().clear().commit(); });
@@ -271,8 +271,8 @@ public final class MobileFlowTest extends ActivityInstrumentationTestCase2<MainA
                 List<EditText> fields = views(EditText.class);
                 fields.get(0).setText(email); fields.get(1).setText(password); click("로그인");
             });
-            await("매일 피부 기록", 15000);
-            onUi(() -> { click("매일 피부 기록"); click("점수 계산 근거"); });
+            await("오늘의 피부", 15000);
+            onUi(() -> { tab("내 정보"); click("매일 피부 기록"); click("점수 계산 근거"); });
             await("답변 출처 · SkinCare · 앱 계산 방식", 20000);
             onUi(() -> { views(EditText.class).get(0).setText("나트륨 영양표시"); click("검색"); });
             await("답변 출처 · 식품의약품안전처 · 식품안전나라", 20000);
@@ -329,8 +329,8 @@ public final class MobileFlowTest extends ActivityInstrumentationTestCase2<MainA
                 List<EditText> fields=views(EditText.class);
                 fields.get(0).setText(email); fields.get(1).setText(password); click("로그인");
             });
-            await("피부 분석 시작",20000);
-            onUi(()->click("피부 분석 시작"));
+            await("첫 분석 시작",20000);
+            onUi(()->click("첫 분석 시작"));
             if (hasText("촬영 화면으로")) onUi(()->click("촬영 화면으로"));
             await("얼굴 사진을 준비해 주세요.",5000);
             if (side) captureScreen("capture-angle-choice");
@@ -407,7 +407,7 @@ public final class MobileFlowTest extends ActivityInstrumentationTestCase2<MainA
             });
             captureScreen("survey");
             onUi(()->click("다음"));
-            await("피부 상태와 생활 습관",4000);
+            await("오늘의 기록",4000);
             onUi(()->{
                 click("가끔");
                 click("건조함");
@@ -446,7 +446,7 @@ public final class MobileFlowTest extends ActivityInstrumentationTestCase2<MainA
                 onUi(()->getActivity().onBackPressed());
                 await("분석 결과",5000);
             }
-            onUi(()->click("지난 분석 보기")); await("이력",5000);
+            onUi(()->click("지난 분석 보기")); await("전체 기록",5000);
             account.login(email,password);
             java.lang.reflect.Field accessToken = SpringClient.class.getDeclaredField("access");
             accessToken.setAccessible(true);
@@ -566,6 +566,47 @@ public final class MobileFlowTest extends ActivityInstrumentationTestCase2<MainA
         for(Button b:views(Button.class)) if(label.contentEquals(b.getText())) return b;
         throw new AssertionError("Missing button "+label);
     }
+    private void tab(String name) {
+        for (View view : views(View.class)) {
+            if (name.contentEquals(view.getContentDescription() == null ? "" : view.getContentDescription()) && view.isClickable()) {
+                view.performClick();
+                return;
+            }
+        }
+        fail("Missing tab " + name);
+    }
+
+    public void testTrackingAndIngredientsMatchIOSNavigation() throws Exception {
+        MainActivity app = getActivity();
+        var user = new JSONObject().put("id", 9302).put("nickname", "시연");
+        onUi(() -> app.signedIn("demo@example.invalid", user));
+        await("오늘의 피부", 5000);
+        onUi(() -> tab("추적"));
+        await("피부 추적", 2000);
+        onUi(() -> click("30일"));
+        onUi(() -> assertTrue(button("30일").isSelected()));
+        onUi(() -> tab("성분"));
+        await("내 성분 후보", 3000);
+        onUi(() -> tab("내 정보"));
+        await("촬영 가이드 건너뛰기", 3000);
+        onUi(() -> tab("홈"));
+        await("오늘 사진 찍기", 3000);
+    }
+
+    public void testValidChartPointsAndBrightness() throws Exception {
+        var data = new JSONObject("{\"from\":\"2026-12-01\",\"to\":\"2026-12-07\",\"points\":[{\"date\":\"2026-12-01\",\"value\":65},{\"date\":\"2026-12-02\",\"value\":101},{\"date\":\"2026-12-03\",\"value\":67}]}");
+        MainActivity activity = getActivity();
+        onUi(() -> {
+            var graph = new SkinTrackingChart(activity, data, false, "종합");
+            assertEquals("종합 점수, 12/1 65점, 12/3 67점", graph.getContentDescription());
+        });
+        byte[] frame = new byte[64 * 64];
+        assertEquals(0, CaptureDialog.centralBrightness(frame, 64, 64));
+        java.util.Arrays.fill(frame, (byte) 255);
+        assertEquals(100, CaptureDialog.centralBrightness(frame, 64, 64));
+        assertEquals(-1, CaptureDialog.centralBrightness(frame, 640, 640));
+    }
+
     private void click(String label) {
         Button button = button(label);
         assertTrue("Disabled button " + label, button.isEnabled());

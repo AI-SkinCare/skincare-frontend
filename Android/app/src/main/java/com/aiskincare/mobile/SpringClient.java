@@ -157,8 +157,10 @@ final class SpringClient {
                 out.write(new JSONObject().put("refreshToken", refresh).toString().getBytes(StandardCharsets.UTF_8))); }
         finally { forget(); }
     }
+    JSONObject systemStatus() throws Exception { return json("GET", "/system/status", false, null); }
+
     void requireSideModel() throws Exception {
-        JSONObject status = json("GET", "/system/status", false, null);
+        JSONObject status = systemStatus();
         if (!status.optBoolean("aiAvailable") || !status.optBoolean("sideCaptureAvailable")) {
             throw new Failure(503, "팀 서버의 측면 DINOv2가 아직 준비되지 않았어요. 정면으로 다시 촬영하거나 나중에 시도해 주세요.");
         }
@@ -176,6 +178,15 @@ final class SpringClient {
     }
     private static void write(OutputStream out, String text) throws IOException {
         out.write(text.getBytes(StandardCharsets.UTF_8));
+    }
+    JSONObject tracking(String period, String metric) throws Exception {
+        return json("GET", "/tracking?period=" + Uri.encode(period) + "&metric=" + Uri.encode(metric) + "&tz=Asia%2FSeoul", true, null);
+    }
+    JSONObject candidateIngredients() throws Exception {
+        return json("GET", "/ingredient-candidates?tz=Asia%2FSeoul", true, null);
+    }
+    JSONObject insights(String period) throws Exception {
+        return json("GET", "/insights?period=" + Uri.encode(period) + "&tz=Asia%2FSeoul", true, null);
     }
     JSONObject history(int page) throws Exception { return json("GET", "/analyses?page=" + page + "&size=20", true, null); }
     JSONObject detail(String id) throws Exception { return json("GET", "/analyses/" + Uri.encode(id), true, null); }
