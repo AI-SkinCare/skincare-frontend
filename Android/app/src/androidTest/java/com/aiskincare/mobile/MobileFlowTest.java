@@ -53,6 +53,75 @@ public final class MobileFlowTest extends ActivityInstrumentationTestCase2<MainA
         assertTrue(hasText("7")); assertTrue(hasText("향료"));
     }
 
+    public void testSurveyValidationAndQuickRequestsKeepTheDraft() throws Exception {
+        MainActivity app = getActivity();
+        var initial = new JSONObject().put("currentProducts", new org.json.JSONArray().put("기존 제품"))
+                .put("sleepHours", 7).put("concerns", new org.json.JSONArray().put("dryness"));
+        var defaults = MainActivity.class.getDeclaredMethod("applyDefaults", JSONObject.class);
+        var open = MainActivity.class.getDeclaredMethod("optionalSurvey");
+        defaults.setAccessible(true);
+        open.setAccessible(true);
+        onUi(() -> {
+            try {
+                defaults.invoke(app, initial);
+                open.invoke(app);
+            } catch (ReflectiveOperationException error) { throw new AssertionError(error); }
+            List<EditText> fields = views(EditText.class);
+            EditText hours = fields.get(0), products = fields.get(1), note = fields.get(3);
+            hours.setText("15");
+            assertFalse(button("분석 시작").isEnabled());
+            click("수면 시간은 0~14시간으로 입력해 주세요  ›");
+            hours.setText("0");
+            assertTrue(button("분석 시작").isEnabled());
+            hours.setText("14");
+            products.setText("，、");
+            assertFalse(button("분석 시작").isEnabled());
+            products.setText("1,2,3,4,5,6");
+            assertFalse(button("분석 시작").isEnabled());
+            products.setText("크림");
+            fields.get(2).setText(new String(new char[101]).replace('\0', '가'));
+            assertFalse(button("분석 시작").isEnabled());
+            fields.get(2).setText("향료");
+            assertTrue(button("분석 시작").isEnabled());
+            note.setText("글리세린은 빼 주세요.");
+            click("보습제만");
+            click("선크림만");
+            assertEquals("글리세린은 빼 주세요.\n선크림만 추천해 주세요.", note.getText().toString());
+            click("선크림만");
+            assertEquals("글리세린은 빼 주세요.", note.getText().toString());
+            click("두 제품 모두");
+            tab("피부 고민 · 잘 모르겠어요");
+            assertSame(note, views(EditText.class).get(3));
+            assertFalse(button("건조·각질").isSelected());
+            assertTrue(button("분석 시작").isEnabled());
+            char[] longNote = new char[301];
+            java.util.Arrays.fill(longNote, '가');
+            note.setText(new String(longNote));
+            assertFalse(button("분석 시작").isEnabled());
+            note.setText(new String(longNote, 0, 300));
+            assertTrue(button("분석 시작").isEnabled());
+        });
+    }
+
+    public void testUncertainPhotoShowsSurveyCareWithoutDiseaseAdvice() throws Exception {
+        var app = getActivity();
+        var scope = new org.json.JSONArray().put("사진 분류가 불확실해 설문만 반영했어요.");
+        var reply = new JSONObject().put("status", "COMPLETED").put("recommendationStatus", "generated")
+                .put("guidance", scope)
+                .put("disease", new JSONObject().put("label", "아토피").put("uncertain", true).put("confidence", .55))
+                .put("generation", new JSONObject().put("origin", "source_cards"))
+                .put("recommendation", new JSONObject().put("inputNotes", scope).put("ingredients", new org.json.JSONArray()
+                        .put(new JSONObject().put("name", "글리세린"))));
+        onUi(() -> app.openReport(reply));
+        await("분류 불확실", 3000);
+        await("설문 기반 기본 관리", 3000);
+        onUi(() -> click("추천 자세히 보기"));
+        await("글리세린", 3000);
+        await("사진 분류가 불확실해 설문만 반영했어요.", 3000);
+        assertFalse(hasText("일상 관리"));
+        assertFalse(hasText("식습관 메모"));
+    }
+
     public void testFramingGateChecksBothSidesAndDistance() {
         android.graphics.RectF guide=new android.graphics.RectF(0,0,300,400);
         android.graphics.RectF face=new android.graphics.RectF(60,80,240,320);
@@ -132,6 +201,9 @@ public final class MobileFlowTest extends ActivityInstrumentationTestCase2<MainA
     }
 
     public void testCatalogRequiresIngredientAndKnownExclusions() throws Exception {
+        assertTrue(CareGuide.hasUnverifiedRestrictions("글리세린은 빼 주세요.\n선크림만 추천해 주세요."));
+        assertTrue(CareGuide.hasUnverifiedRestrictions("글리세린 알레르기가 있어요."));
+        assertFalse(CareGuide.hasUnverifiedRestrictions("보습제와 선크림을 추천해 주세요."));
         var catalog = new CareGuide(getInstrumentation().getTargetContext());
         var names = new org.json.JSONArray().put(new JSONObject().put("name", "Zinc Oxide"));
         assertEquals(1, catalog.products(names, new org.json.JSONArray()).size());
@@ -413,6 +485,10 @@ public final class MobileFlowTest extends ActivityInstrumentationTestCase2<MainA
                 click("건조함");
                 click("1~4주");
                 click("볼");
+                click("예");
+                List<Button> noButtons = new ArrayList<>();
+                for (Button b : views(Button.class)) if ("아니요".contentEquals(b.getText())) noButtons.add(b);
+                noButtons.get(1).performClick();
                 click("건조·각질");
                 getActivity().onBackPressed();
                 assertTrue(button("여성").isSelected());
@@ -461,12 +537,18 @@ public final class MobileFlowTest extends ActivityInstrumentationTestCase2<MainA
                 assertLiveRecommendationPaper(detail);
             } else {
                 assertTrue(detail.getJSONObject("disease").getString("modelVersion").startsWith("densenet"));
+                assertEquals("generated", detail.getString("recommendationStatus"));
+                assertEquals("source_linked", detail.getJSONObject("generation").getString("evidenceStatus"));
+                if (detail.getJSONObject("disease").getBoolean("uncertain"))
+                    assertEquals("source_cards", detail.getJSONObject("generation").getString("origin"));
             }
             assertTrue(detail.getJSONObject("disease").has("confidence"));
             assertEquals("30s",detail.getJSONObject("survey").getString("ageBand"));
             JSONObject symptom = detail.getJSONObject("survey").getJSONObject("symptomProfile");
             assertEquals("occasional", symptom.getString("itch"));
             assertEquals("dry", symptom.getString("flaking"));
+            assertTrue(symptom.getBoolean("recurringRedness"));
+            assertFalse(symptom.getBoolean("visiblePlugs"));
             assertEquals("one_to_four_weeks", symptom.getString("onset"));
             assertEquals("cheeks", symptom.getJSONArray("areas").getString(0));
             if("COMPLETED".equals(detail.getString("status"))) assertTrue(MainActivity.showRecommendation(detail));

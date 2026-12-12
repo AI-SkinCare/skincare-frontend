@@ -61,12 +61,18 @@ public final class MainActivity extends Activity {
     private long pollStart;
     private boolean foreground;
     private String pendingReport;
+    private final Runnable checkPendingReport = () -> {
+        if (pendingReport != null) poll(pendingReport);
+    };
     private CaptureDialog camera;
     private String nickname = "", email = "";
     private JSONObject draft = new JSONObject();
     private final java.util.Map<String, String> draftText = new java.util.HashMap<>();
     private final java.util.Set<String> unsure = new java.util.HashSet<>();
     private final java.util.Map<String, Button> unsureButtons = new java.util.HashMap<>();
+    private final java.util.Map<String, View> surveyTargets = new java.util.HashMap<>();
+    private List<Button> concernChips = java.util.Collections.emptyList();
+    private Button surveyHint;
     private Button submitSurvey;
     private String reportBack = "home";
     private int historyPage = 1;
@@ -450,7 +456,9 @@ public final class MainActivity extends Activity {
         }, true);
         loadPanel(statusBanner, api::systemStatus, status -> {
             if (status.optBoolean("aiAvailable", true)) return;
-            label(card(statusBanner, false, 16), "지금은 분석 서버 점검 중이에요. 기록은 볼 수 있어요.", 14, INK, 500, 0, 0);
+            LinearLayout offline = card(statusBanner, false, 16);
+            label(offline, "분석 서버에 연결되지 않았어요. 지난 기록은 볼 수 있어요.", 14, INK, 500, 0, 0);
+            offline.addView(link("연결 다시 확인", this::home));
             for (Button capture : captureActions) style.primary(capture, false);
         }, false);
     }
@@ -901,7 +909,7 @@ public final class MainActivity extends Activity {
                 JSONObject account = api.me();
                 main.post(() -> {
                     if (version != owner || isDestroyed()) return;
-                    if (account.has("analysisCount")) count.setText(account.optInt("analysisCount") + "회");
+                    if (account.has("analysisCount")) count.setText(getString(R.string.analysis_count, account.optInt("analysisCount")));
                     String created = account.optString("createdAt");
                     if (created.length() >= 10) since.setText(created.substring(0, 10));
                 });
@@ -1158,6 +1166,9 @@ public final class MainActivity extends Activity {
         draftText.clear();
         unsure.clear();
         unsureButtons.clear();
+        surveyTargets.clear();
+        concernChips = java.util.Collections.emptyList();
+        surveyHint = null;
         submitSurvey = null;
     }
 
@@ -1217,13 +1228,14 @@ public final class MainActivity extends Activity {
     private static void put(JSONObject o, String key, Object value) {
         try { o.put(key, value); } catch (org.json.JSONException e) { throw new IllegalArgumentException(key, e); }
     }
-    private void question(String title, boolean required) {
+    private View question(String title, boolean required) {
         LinearLayout row = style.row();
         row.addView(style.text(title, 16, INK, 600), new LinearLayout.LayoutParams(0, -2, 1));
         if (required) row.addView(style.text("필수", 12, MUTED, 500));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.setMargins(0, dp(11), 0, dp(8));
         page.addView(row, lp);
+        return row;
     }
 
     private Button chip(String title) {
@@ -1255,7 +1267,8 @@ public final class MainActivity extends Activity {
 
     private void choices(JSONObject target, String key, String title, boolean required, int columns,
                          String[] labels, Object[] values, Runnable changed) {
-        question(title, required);
+        View heading = question(title, required);
+        if (target == draft && "optional".equals(screen)) surveyTargets.put(key, heading);
         List<Button> chips = new ArrayList<>();
         for (int i = 0; i < labels.length; i++) {
             Button chip = chip(labels[i]);
@@ -1279,9 +1292,13 @@ public final class MainActivity extends Activity {
 
     private void multi(JSONObject target, String key, String title, String note, int columns, int limit,
                        String[] labels, String[] codes) {
-        question(title, false);
+        View heading = question(title, target == draft && "concerns".equals(key));
         if (note != null) label(page, note, 13, MUTED, 400, 0, 8);
         List<Button> chips = new ArrayList<>();
+        if (target == draft && "concerns".equals(key)) {
+            surveyTargets.put(key, heading);
+            concernChips = chips;
+        }
         JSONArray saved = target.optJSONArray(key);
         for (int i = 0; i < labels.length; i++) {
             Button chip = chip(labels[i]);
@@ -1320,13 +1337,13 @@ public final class MainActivity extends Activity {
                 new Object[]{"female", "male"}, update);
         choices(draft, "ageBand", "연령대", true, 4, new String[]{"10대","20대","30대","40대","50대","60대","70대"},
                 new Object[]{"10s","20s","30s","40s","50s","60s","70s"}, update);
-        choices(draft, "skinType", "피부 타입", false, 3, new String[]{"건성","중성","지성","복합성","잘 모르겠어요"},
+        choices(draft, "skinType", "피부 타입", true, 3, new String[]{"건성","중성","지성","복합성","잘 모르겠어요"},
                 new Object[]{"dry","normal","oily","combination",null}, update);
         update.run();
     }
 
     private EditText draftField(String key, String title, String hint, int type) {
-        question(title, false);
+        surveyTargets.put(key, question(title, key.equals("sleep") || key.equals("products")));
         EditText field = field(hint, type);
         field.setText(draftText.getOrDefault(key, ""));
         field.addTextChangedListener(new android.text.TextWatcher() {
@@ -1345,8 +1362,9 @@ public final class MainActivity extends Activity {
         page("optional", null);
         toolbar("", this::survey, "이전 단계", this::closeCapture);
         stepIndicator(true);
-        hero("오늘의 기록", "이 답변이 오늘 기록으로 저장돼요. 지난번 답을 불러왔으니 바뀐 것만 고쳐 주세요.");
+        hero("오늘의 기록", "필수 항목은 ‘잘 모르겠어요’를 선택해도 돼요. 증상과 사진 상태는 선택 사항이에요.");
         unsureButtons.clear();
+        surveyTargets.clear();
         EditText hours = draftField("sleep", "어젯밤 수면 시간", "0~14시간", InputType.TYPE_CLASS_NUMBER);
         unsureOption("sleep", "수면 시간", hours);
         EditText products = draftField("products", "요즘 쓰는 제품", "최대 5개 · 쉼표로 구분", InputType.TYPE_CLASS_TEXT);
@@ -1389,17 +1407,59 @@ public final class MainActivity extends Activity {
                 new String[]{"forehead","hairline_scalp","eyebrows","around_nose","cheeks","jaw_chin"});
         label(page, "생활 습관", 20, INK, 700, 13, 3);
         Object[] levels = {"low","medium","high",null};
-        choices(draft, "waterIntakeLevel", "물 섭취량", false, 4, new String[]{"적음","보통","많음","잘 모르겠어요"}, levels, null);
-        choices(draft, "sunExposureLevel", "햇빛 노출", false, 4, new String[]{"낮음","보통","높음","잘 모르겠어요"}, levels, null);
-        choices(draft, "stressLevel", "스트레스", false, 4, new String[]{"낮음","보통","높음","잘 모르겠어요"}, levels, null);
-        multi(draft, "concerns", "피부 고민", "최대 3개 · 정상으로 분류되면 여기서 고른 고민을 바탕으로 추천해요.", 3, 3,
+        choices(draft, "waterIntakeLevel", "물 섭취량", true, 4, new String[]{"적음","보통","많음","잘 모르겠어요"}, levels, null);
+        choices(draft, "sunExposureLevel", "햇빛 노출", true, 4, new String[]{"낮음","보통","높음","잘 모르겠어요"}, levels, null);
+        choices(draft, "stressLevel", "스트레스", true, 4, new String[]{"낮음","보통","높음","잘 모르겠어요"}, levels, null);
+        multi(draft, "concerns", "피부 고민", "최대 3개까지 골라 주세요. 사진 판단이 어려울 때도 설문을 바탕으로 기본 관리를 안내할 수 있어요.", 3, 3,
                 new String[]{"피부 톤·잡티","모공","주름","트러블","붉은기","건조·각질","탄력","민감함"},
                 new String[]{"pigmentation","pore","wrinkle","acne","redness","dryness","sagging","sensitivity"});
         unsureOption("concerns", "피부 고민", null);
-        EditText avoid = draftField("avoid", "피하고 싶은 성분", "쉼표로 구분", InputType.TYPE_CLASS_TEXT);
+        draftField("avoid", "피하고 싶은 성분", "예: 글리세린, 향료", InputType.TYPE_CLASS_TEXT);
         EditText note = draftField("note", "추가로 알려 주실 내용", "예: 여름에 번들거림이 심해요", InputType.TYPE_CLASS_TEXT);
-        submitSurvey = footer("분석 시작", () -> submit(avoid, hours, products, note));
+        note.setSingleLine(false);
+        note.setMaxLines(4);
+        note.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        label(page, "원하는 제품을 누르면 요청 문구가 추가돼요. 다시 누르면 지워져요.", 13, MUTED, 400, 2, 8);
+        productRequests(note);
+        submitSurvey = footer("분석 시작", () -> submit(hours, note));
+        surveyHint = style.button("", 44);
+        style.type(surveyHint, 14, BLUE, 600);
+        style.actionSurface(surveyHint, WHITE, 12, false);
+        LinearLayout footer = (LinearLayout) submitSurvey.getParent();
+        footer.addView(surveyHint, 0, new LinearLayout.LayoutParams(-1, -2));
         refreshSurveyButton();
+    }
+
+    private void productRequests(EditText note) {
+        String[] names = {"보습제만", "선크림만", "두 제품 모두"};
+        String[] requests = {"보습제만 추천해 주세요.", "선크림만 추천해 주세요.", "보습제와 선크림을 추천해 주세요."};
+        List<Button> buttons = new ArrayList<>();
+        for (int i = 0; i < names.length; i++) {
+            Button choice = chip(names[i]);
+            String request = requests[i];
+            choice.setOnClickListener(view -> {
+                if (busy) return;
+                List<String> lines = new ArrayList<>(java.util.Arrays.asList(note.getText().toString().split("\\n")));
+                boolean remove = lines.contains(request);
+                lines.removeAll(java.util.Arrays.asList(requests));
+                String value = String.join("\n", lines).trim();
+                if (!remove) value += (value.isEmpty() ? "" : "\n") + request;
+                note.setText(value);
+                note.setSelection(value.length());
+            });
+            buttons.add(choice);
+        }
+        placeChips(buttons, 3);
+        Runnable update = () -> {
+            List<String> lines = java.util.Arrays.asList(note.getText().toString().split("\\n"));
+            for (int i = 0; i < buttons.size(); i++) selectChip(buttons.get(i), lines.contains(requests[i]));
+        };
+        note.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            public void onTextChanged(CharSequence s, int start, int before, int count) { update.run(); }
+            public void afterTextChanged(android.text.Editable s) {}
+        });
+        update.run();
     }
 
     private void clearUnsure(String key) {
@@ -1417,24 +1477,81 @@ public final class MainActivity extends Activity {
             if (unsure.contains(key)) { clearUnsure(key); refreshSurveyButton(); return; }
             unsure.add(key);
             if (field != null) field.setText("");
-            if (key.equals("concerns")) { draft.remove(key); optionalSurvey(); return; }
+            if (key.equals("concerns")) {
+                draft.remove(key);
+                for (Button chip : concernChips) selectChip(chip, false);
+            }
             selectChip(option, true);
             refreshSurveyButton();
         });
     }
     private void refreshSurveyButton() {
         if (!"optional".equals(screen) || submitSurvey == null) return;
-        boolean ready = true;
-        for (String key : new String[]{"sleep","products","waterIntakeLevel","sunExposureLevel","stressLevel","concerns"})
-            if (!unsure.contains(key) && !draft.has(key) && draftText.getOrDefault(key, "").trim().isEmpty()) ready = false;
-        style.primary(submitSurvey, ready);
+        String sleep = draftText.getOrDefault("sleep", "").trim();
+        if (!unsure.contains("sleep") && (!sleep.matches("[0-9]{1,2}") || Integer.parseInt(sleep) > 14)) {
+            showSurveyIssue("sleep", sleep.isEmpty() ? "수면 시간을 입력하거나 선택해 주세요" : "수면 시간은 0~14시간으로 입력해 주세요");
+            return;
+        }
+        try {
+            if (!unsure.contains("products") && productList().length() == 0) {
+                showSurveyIssue("products", "사용 중인 제품을 입력하거나 선택해 주세요");
+                return;
+            }
+        } catch (IllegalArgumentException invalid) {
+            showSurveyIssue("products", invalid.getMessage());
+            return;
+        }
+        for (String key : new String[]{"waterIntakeLevel", "sunExposureLevel", "stressLevel", "concerns"}) {
+            if (unsure.contains(key) || draft.has(key)) continue;
+            String name = switch (key) {
+                case "waterIntakeLevel" -> "물 섭취량";
+                case "sunExposureLevel" -> "햇빛 노출";
+                case "stressLevel" -> "스트레스";
+                default -> "피부 고민";
+            };
+            showSurveyIssue(key, name + " 항목을 선택해 주세요");
+            return;
+        }
+        try {
+            avoidanceList();
+        } catch (IllegalArgumentException invalid) {
+            showSurveyIssue("avoid", invalid.getMessage());
+            return;
+        }
+        if (draftText.getOrDefault("note", "").trim().length() > 300) {
+            showSurveyIssue("note", "추가 내용은 300자 이내로 입력해 주세요");
+            return;
+        }
+        surveyHint.setVisibility(View.GONE);
+        style.primary(submitSurvey, true);
     }
 
-    private JSONArray commaSeparated(EditText input, String key, int count, int length, String error) {
-        JSONArray previous = draft.optJSONArray(key);
-        if (previous != null && listText(previous).contentEquals(input.getText())) return previous;
+    private void showSurveyIssue(String key, String message) {
+        style.primary(submitSurvey, false);
+        surveyHint.setText(getString(R.string.survey_jump, message));
+        surveyHint.setVisibility(View.VISIBLE);
+        surveyHint.setOnClickListener(v -> {
+            View target = surveyTargets.get(key);
+            scroll.smoothScrollTo(0, Math.max(0, target.getTop() - dp(12)));
+            target.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED);
+        });
+    }
+
+    private JSONArray productList() {
+        String text = draftText.getOrDefault("products", "");
+        JSONArray previous = draft.optJSONArray("currentProducts");
+        if (previous != null && listText(previous).equals(text)) return previous;
+        return commaSeparated(text, 5, 30, "제품은 5개까지, 이름은 30자 이내로 입력해 주세요");
+    }
+
+    private JSONArray avoidanceList() {
+        return commaSeparated(draftText.getOrDefault("avoid", ""), 30, 100,
+                "회피 성분은 30개까지, 이름은 100자 이내로 입력해 주세요");
+    }
+
+    private JSONArray commaSeparated(String input, int count, int length, String error) {
         JSONArray result = new JSONArray();
-        for (String part : input.getText().toString().split(",")) {
+        for (String part : input.split("[,，、;；\\r\\n]")) {
             String item = part.trim();
             if (item.isEmpty()) continue;
             if (item.length() > length || result.length() >= count) throw new IllegalArgumentException(error);
@@ -1443,7 +1560,7 @@ public final class MainActivity extends Activity {
         return result;
     }
 
-    private void submit(EditText avoid, EditText hours, EditText products, EditText note) {
+    private void submit(EditText hours, EditText note) {
         if (captureAngle == null || photo == null || !draft.has("gender") || !draft.has("ageBand")) return;
         JSONObject answer;
         try {
@@ -1454,7 +1571,7 @@ public final class MainActivity extends Activity {
             JSONObject symptoms = answer.optJSONObject("symptomProfile");
             if (symptoms != null && symptoms.length() == 0) answer.remove("symptomProfile");
             answer.remove("avoidIngredients");
-            JSONArray exclusions = commaSeparated(avoid, "avoidIngredients", 30, 100, "회피 성분은 30개까지, 이름은 100자 이내로 입력해 주세요.");
+            JSONArray exclusions = avoidanceList();
             if (exclusions.length() > 0) put(answer, "avoidIngredients", exclusions);
             String sleep = hours.getText().toString().trim();
             if (!sleep.isEmpty()) {
@@ -1463,7 +1580,7 @@ public final class MainActivity extends Activity {
                 put(answer, "sleepHours", Integer.parseInt(sleep));
             }
             answer.remove("currentProducts");
-            JSONArray used = commaSeparated(products, "currentProducts", 5, 30, "제품은 5개까지, 이름은 30자 이내로 입력해 주세요.");
+            JSONArray used = productList();
             if (used.length() > 0) put(answer, "currentProducts", used);
             String extra = note.getText().toString().trim();
             if (extra.length() > 300) throw new IllegalArgumentException("추가 내용은 300자 이내로 입력해 주세요.");
@@ -1518,6 +1635,7 @@ public final class MainActivity extends Activity {
         String date = item.optString("createdAt").split("T")[0];
         JSONObject disease = item.optJSONObject("disease");
         String title = disease == null ? "피부 분석" : disease.optString("label", "피부 분석");
+        if (disease != null && disease.optBoolean("uncertain")) title = "분류 불확실";
         label(words, date, 12, MUTED, 400, 0, 4);
         label(words, title, 17, INK, 600, 0, 3);
         String points = disease == null ? null : ClassificationDisplay.points(disease.optDouble("confidence", Double.NaN));
@@ -1600,12 +1718,12 @@ public final class MainActivity extends Activity {
             String captureView = recordedSurvey == null ? "" : recordedSurvey.optString("captureView");
             if ("side".equals(captureView))
                 label(result, "측면 사진 · 시험 기능", 14, MUTED, 500, 0, 5);
-            label(result, disease.optString("label"), 44, INK, 700, 0, 14);
+            boolean uncertain = disease.optBoolean("uncertain");
+            label(result, uncertain ? "분류 불확실" : disease.optString("label"), 38, INK, 700, 0, 14);
+            if (uncertain) label(result, "가장 가까운 후보 · " + disease.optString("label"), 15, MUTED, 500, 0, 8);
             label(result, "모델 분류 점수", 13, MUTED, 500, 0, 3);
             String score = ClassificationDisplay.points(disease.optDouble("confidence", Double.NaN));
             label(result, score == null ? "점수 정보 없음" : score + " / 100점", 24, INK, 700, 0, 8);
-            if (disease.optBoolean("uncertain"))
-                label(result, "판단 보류 · 분류 점수가 낮아 결과가 불확실해요.", 14, MUTED, 500, 10, 0);
             label(page, "이미지 분류 참고 결과이며 의학적 진단이 아닙니다.", 13, MUTED, 400, 5, 13);
             reportScores(value);
             var candidates = ClassificationDisplay.candidates(disease);
@@ -1622,7 +1740,7 @@ public final class MainActivity extends Activity {
         if (!value.isNull("measurement")) measurement(card(page, true, 16), value.optJSONObject("measurement"));
         lines(page, value.optJSONArray("guidance"));
         String status = value.optString("status"), id = value.optString("analysisId");
-        label(page, "맞춤 추천", 20, INK, 700, 13, 10);
+        label(page, recommendationTitle(value), 20, INK, 700, 13, 10);
         LinearLayout update = card(page, false, 18);
         label(update, stateName(status), 14, INK, 600, 0, 8);
         if (showRecommendation(value)) {
@@ -1649,6 +1767,8 @@ public final class MainActivity extends Activity {
                 default -> "이번 분석에서는 성분 추천을 제공하지 않아요.";
             };
             label(update, message, 16, MUTED, 400, 0, 4);
+            if ("uncertain".equals(reason) || "no_concern".equals(reason))
+                label(update, "다음 분석에서 피부 고민이나 원하는 제품을 골라 주세요. 사진 분류가 어려워도 설문으로 기본 관리를 안내할 수 있어요.", 14, INK, 400, 4, 0);
         } else if ("FAILED".equals(status)) {
             JSONObject error = value.optJSONObject("error");
             label(update, error == null ? "분류 결과는 그대로 있어요. 다시 시도하면 추천만 새로 만들어요."
@@ -1661,10 +1781,8 @@ public final class MainActivity extends Activity {
             label(update, message, 16, INK, 600, 0, 7);
             label(update, "화면을 나가도 추천은 계속 만들어져요. 이력에서 다시 볼 수 있어요.",
                     14, MUTED, 400, 0, 0);
-            if (elapsed < 1800000) {
-                pendingReport = id;
-                if (foreground) main.postDelayed(() -> poll(id), elapsed < 180000 ? 3000 : 10000);
-            } else addAction(update, "상태 다시 확인", false, () -> { pollStart = SystemClock.elapsedRealtime(); poll(id); });
+            if (elapsed < 1800000) schedulePoll(id, elapsed);
+            else addAction(update, "상태 다시 확인", false, () -> { pollStart = SystemClock.elapsedRealtime(); poll(id); });
         }
         button("피부 추적에서 보기", false, () -> tracking("7d", "overall"));
         button("지난 분석 보기", false, () -> history(1));
@@ -1754,15 +1872,21 @@ public final class MainActivity extends Activity {
         toggle.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         toggle.setPadding(0, 0, 0, 0);
         style.actionSurface(toggle, WHITE, 12, false);
-        toggle.setText(title + "  ＋");
+        toggle.setText(getString(R.string.disclosure_show, title));
         toggle.setOnClickListener(v -> {
             boolean show = detail.getVisibility() != View.VISIBLE;
             detail.setVisibility(show ? View.VISIBLE : View.GONE);
-            toggle.setText(title + (show ? "  −" : "  ＋"));
+            toggle.setText(getString(show ? R.string.disclosure_hide : R.string.disclosure_show, title));
         });
         container.addView(toggle);
         container.addView(detail);
         return detail;
+    }
+
+    private String recommendationTitle(JSONObject report) {
+        JSONObject disease = report.optJSONObject("disease");
+        return disease != null && disease.optBoolean("uncertain") && showRecommendation(report)
+                ? "설문 기반 기본 관리" : "맞춤 추천";
     }
 
     private String sourceNotice(JSONObject report) {
@@ -1770,7 +1894,7 @@ public final class MainActivity extends Activity {
         if (metadata == null) return "";
         return switch (metadata.optString("origin")) {
             case "model" -> "AI가 작성한 추천이에요. 성분을 펼치면 출처가 저장됐는지 확인할 수 있어요.";
-            case "source_cards" -> "근거 자료를 바탕으로 구성한 대체 안내예요.";
+            case "source_cards" -> "입력 조건에 맞는 근거 자료에서 성분과 사용법을 골랐어요.";
             case "rule_fallback" -> "기본 관리 규칙으로 구성한 대체 안내예요.";
             default -> "";
         };
@@ -1796,10 +1920,22 @@ public final class MainActivity extends Activity {
         page("recommendation", null);
         currentReport = value;
         Runnable backToRecommendation = () -> recommendation(value, evening);
-        toolbar("맞춤 추천", () -> report(value), "분석 결과로", null);
+        toolbar(recommendationTitle(value), () -> report(value), "분석 결과로", null);
         JSONObject rec = value.optJSONObject("recommendation");
         String source = sourceNotice(value);
         if (!source.isEmpty()) label(page, source, 14, MUTED, 500, 0, 9);
+        // The server repeats limits on the scope of a recommendation in both
+        // fields. Keep them visible even when the assumptions are collapsed.
+        JSONArray notes = rec.optJSONArray("inputNotes");
+        JSONArray guidance = value.optJSONArray("guidance");
+        java.util.Set<String> visible = new java.util.HashSet<>();
+        for (int i = 0; guidance != null && i < guidance.length(); i++) visible.add(guidance.optString(i));
+        JSONArray assumptions = new JSONArray();
+        for (int i = 0; notes != null && i < notes.length(); i++) {
+            String text = notes.optString(i);
+            if (visible.contains(text)) label(page, text, 15, INK, 500, 0, 9);
+            else assumptions.put(text);
+        }
         String answer = rec.isNull("answer") ? "" : rec.optString("answer");
         if (!answer.isEmpty()) {
             LinearLayout summary = card(page, false, 20);
@@ -1854,8 +1990,7 @@ public final class MainActivity extends Activity {
         careCards(value, ingredients, guides, backToRecommendation);
         JSONArray reasoning = rec.optJSONArray("reasoning");
         if (reasoning != null && reasoning.length() > 0) lines(disclosure(page, "추천 이유"), reasoning);
-        JSONArray notes = rec.optJSONArray("inputNotes");
-        if (notes != null && notes.length() > 0) lines(disclosure(page, "이렇게 가정했어요"), notes);
+        if (assumptions.length() > 0) lines(disclosure(page, "이렇게 가정했어요"), assumptions);
         if (!rec.isNull("disclaimer")) label(page, rec.optString("disclaimer"), 13, MUTED, 400, 10, 0);
     }
 
@@ -1938,9 +2073,13 @@ public final class MainActivity extends Activity {
         }
         JSONObject survey = value.optJSONObject("survey");
         JSONArray avoid = survey == null ? null : survey.optJSONArray("avoidIngredients");
-        var products = guides.products(ingredients, avoid);
         LinearLayout box = card(page, true, 15);
         label(box, "추천 성분이 든 제품 예시", 18, INK, 600, 0, 6);
+        if (survey != null && CareGuide.hasUnverifiedRestrictions(survey.optString("note", ""))) {
+            label(box, "메모에 적은 제한 사항을 전성분과 대조하기 어려워 제품 예시는 생략했어요. 피할 성분은 설문에 따로 입력해 주세요.", 14, MUTED, 400, 0, 0);
+            return;
+        }
+        var products = guides.products(ingredients, avoid);
         if (products.isEmpty()) label(box, avoid == null ? "이 기록에는 회피 성분 응답이 없어 제품을 표시하지 않아요." : "추천 성분과 회피 조건을 함께 확인한 제품이 없어요.", 14, MUTED, 400, 0, 0);
         for (JSONObject product : products) {
             label(box, product.optString("name"), 16, INK, 600, 6, 2);
@@ -1978,10 +2117,22 @@ public final class MainActivity extends Activity {
         if (index == 0) label(timeline, "이 시간대에는 따로 할 일이 없어요.", 14, MUTED, 400, 6, 8);
     }
 
+    private void schedulePoll(String id, long elapsed) {
+        pendingReport = id;
+        main.removeCallbacks(checkPendingReport);
+        if (foreground) main.postDelayed(checkPendingReport, elapsed < 180000 ? 3000 : 10000);
+    }
+
     private void poll(String id) {
-        if (!foreground || busy || !"report".equals(screen)) return;
+        if (!foreground || busy || !"report".equals(screen) || !id.equals(currentReport.optString("analysisId"))) return;
         pendingReport = null;
         task(() -> api.detail(id), value -> {
+            long elapsed = SystemClock.elapsedRealtime() - pollStart;
+            // Keep an expanded score breakdown open while waiting for the same job.
+            if (elapsed < 150000 && value.optString("status").equals(currentReport.optString("status"))) {
+                schedulePoll(id, elapsed);
+                return;
+            }
             int position = scroll.getScrollY();
             report(value);
             ScrollView update = scroll;
@@ -2031,6 +2182,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onPause() {
         foreground=false;
+        main.removeCallbacks(checkPendingReport);
         if(camera!=null && camera.isShowing()) camera.dismiss();
         super.onPause();
     }

@@ -64,6 +64,7 @@ final class CaptureDialog extends Dialog implements SurfaceHolder.Callback {
         frame.addView(new View(host) {
             final Paint pen = new Paint(Paint.ANTI_ALIAS_FLAG);
             final Path mask = new Path();
+            final DashPathEffect dash = new DashPathEffect(new float[]{style.dp(7), style.dp(5)}, 0);
             @Override protected void onDraw(Canvas canvas) {
                 RectF oval = FaceFrame.guide(getWidth(),getHeight());
                 mask.reset();
@@ -77,7 +78,7 @@ final class CaptureDialog extends Dialog implements SurfaceHolder.Callback {
                 pen.setStyle(Paint.Style.STROKE);
                 pen.setColor(Color.WHITE);
                 pen.setStrokeWidth(style.dp(2));
-                pen.setPathEffect(new DashPathEffect(new float[]{style.dp(7), style.dp(5)}, 0));
+                pen.setPathEffect(dash);
                 canvas.drawOval(oval, pen);
             }
         });
@@ -175,7 +176,7 @@ final class CaptureDialog extends Dialog implements SurfaceHolder.Callback {
         int light = (int) Math.round(smoothedBrightness);
         boolean usableLight = percent >= 0 && light >= 35 && light <= 80;
         String level = light < 35 ? "어두움" : light > 80 ? "밝음" : "적정";
-        brightness.setText("밝기  " + light + " / 100  ·  " + level + "  ·  허용 35–80");
+        brightness.setText(host.getString(R.string.camera_light, light, level));
         if (!usableLight) shutter.setEnabled(false);
         var image=InputImage.fromByteArray(data.clone(),size.width,size.height,rotation,InputImage.IMAGE_FORMAT_NV21);
         detector.process(image).addOnCompleteListener(result->{

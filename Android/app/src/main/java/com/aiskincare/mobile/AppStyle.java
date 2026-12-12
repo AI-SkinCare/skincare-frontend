@@ -127,6 +127,13 @@ final class AppStyle {
     }
 
     View glyph(String name, int color) {
+        android.graphics.Path drop = new android.graphics.Path();
+        if ("ingredients".equals(name)) {
+            drop.moveTo(12, 2);
+            drop.cubicTo(10, 7, 5, 11, 5, 15);
+            drop.cubicTo(5, 24, 19, 24, 19, 15);
+            drop.cubicTo(19, 11, 14, 7, 12, 2);
+        }
         View view = new View(context) {
             final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
             @Override protected void onDraw(Canvas canvas) {
@@ -159,11 +166,6 @@ final class AppStyle {
                         canvas.drawLine(15, 13, 21, 5, paint);
                         break;
                     case "ingredients":
-                        android.graphics.Path drop = new android.graphics.Path();
-                        drop.moveTo(12, 2);
-                        drop.cubicTo(10, 7, 5, 11, 5, 15);
-                        drop.cubicTo(5, 24, 19, 24, 19, 15);
-                        drop.cubicTo(19, 11, 14, 7, 12, 2);
                         canvas.drawPath(drop, paint);
                         break;
                     case "history":

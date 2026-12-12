@@ -24,7 +24,8 @@ final class CareGuide {
     }
 
     private String key(String name) {
-        String normalized = name.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
+        String normalized = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFKC)
+                .toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
         JSONObject aliases = data.optJSONObject("aliases");
         for (var it = aliases.keys(); it.hasNext();) {
             String key = it.next();
@@ -40,6 +41,15 @@ final class CareGuide {
 
     JSONObject generalSource(String ingredient) {
         return data.optJSONObject("generalSources").optJSONObject(key(ingredient));
+    }
+
+    // Catalog "absent" fields only cover structured ingredient names. A note may
+    // rule out another ingredient in the finished product, even when the AI's
+    // target ingredient is compatible.
+    static boolean hasUnverifiedRestrictions(String note) {
+        return note.replaceAll("\\s+", "").matches(
+                ".*(알레르|알러지|피해|피하|제외|빼|말고|대신|없이|없는|무첨가|쓰지|안쓰|안써|못쓰|못써|"
+                + "안맞|사용안|사용하지|안사용|넣지|추천하지|따가|따끔|따갑|발진|가렵|가려워).*");
     }
 
     List<JSONObject> products(JSONArray ingredients, JSONArray avoid) {

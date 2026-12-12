@@ -10,6 +10,8 @@ import com.google.mlkit.vision.face.Face;
 /** The drawn guide, validation, and crop all use the same upright image coordinates. */
 final class FaceCropView extends View {
     private final Bitmap photo;
+    private final RectF destination = new RectF();
+    private final RectF outline = new RectF();
     private final Face face;
     private final boolean side;
     private final java.util.function.Consumer<Boolean> readiness;
@@ -34,6 +36,7 @@ final class FaceCropView extends View {
     }
     @Override protected void onSizeChanged(int w,int h,int oldW,int oldH){
         RectF guide=FaceFrame.guide(w,h), box=new RectF(face.getBoundingBox());
+        outline.set(side ? FaceFrame.cropArea(guide, true) : guide);
         base=(float)(.60*Math.sqrt(guide.width()*guide.height()/(box.width()*box.height())));
         defaultSideCrop = null;
         userAdjusted = false;
@@ -76,11 +79,11 @@ final class FaceCropView extends View {
     }
     @Override protected void onDraw(Canvas canvas){
         canvas.drawColor(Color.BLACK); paint.setStyle(Paint.Style.FILL);
-        canvas.drawBitmap(photo,null,new RectF(x,y,x+scale*photo.getWidth(),y+scale*photo.getHeight()),paint);
+        destination.set(x,y,x+scale*photo.getWidth(),y+scale*photo.getHeight());
+        canvas.drawBitmap(photo,null,destination,paint);
         paint.setColor(Color.WHITE); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(4);
-        RectF guide = FaceFrame.guide(getWidth(),getHeight());
-        if (side) canvas.drawRect(FaceFrame.cropArea(guide, true), paint);
-        else canvas.drawOval(guide, paint);
+        if (side) canvas.drawRect(outline, paint);
+        else canvas.drawOval(outline, paint);
     }
     @Override public boolean performClick(){ super.performClick(); return true; }
     @Override public boolean onTouchEvent(MotionEvent e){
