@@ -1984,7 +1984,11 @@ public final class MainActivity extends Activity {
                 if (!other.containsKey(title)) continue;
                 LinearLayout card = card(page, false, 16);
                 label(card, title, 14, MUTED, 500, 0, 4);
-                for (String action : other.get(title)) label(card, action, 15, INK, 400, 5, 3);
+                // Two ingredients can share a product instruction. Keep the original order
+                // and never collapse the same instruction across different time groups.
+                for (String action : new java.util.LinkedHashSet<>(other.get(title))) {
+                    label(card, action, 15, INK, 400, 5, 3);
+                }
             }
         }
         careCards(value, ingredients, guides, backToRecommendation);

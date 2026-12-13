@@ -163,6 +163,46 @@ public final class MobileFlowTest extends ActivityInstrumentationTestCase2<MainA
         assertFalse(hasText("아침"));
         assertFalse(hasText("주간 관리"));
     }
+    public void testProductInstructionsRepeatOnlyAcrossTimeGroups() throws Exception {
+        JSONObject item;
+        try (var stream = getInstrumentation().getContext().getAssets().open("parity-side-result.json");
+             var reader = new java.util.Scanner(stream, "UTF-8").useDelimiter("\\A")) {
+            item = new JSONObject(reader.next());
+        }
+        var routine = new org.json.JSONArray();
+        String shared = "제품 표시대로 사용한다.";
+        String caution = "자극이 생기면 사용을 중단한다.";
+        String[] actions = {shared, caution, shared, caution, shared};
+        for (int i = 0; i < actions.length; i++) {
+            routine.put(new JSONObject().put("step", i + 1).put("time", i == 4 ? "weekly" : "anytime")
+                    .put("action", actions[i]));
+        }
+        item.getJSONObject("recommendation").put("routine", routine);
+        MainActivity app = getActivity();
+        onUi(() -> app.openReport(item));
+        await("추천 자세히 보기", 3000);
+        onUi(() -> click("추천 자세히 보기"));
+        await("주간 관리", 3000);
+        await("시간대 무관", 3000);
+        assertEquals(java.util.Arrays.asList(shared, caution), routineActions("시간대 무관"));
+        assertEquals(java.util.Collections.singletonList(shared), routineActions("주간 관리"));
+    }
+    private List<String> routineActions(String title) {
+        List<String> actions = new ArrayList<>();
+        onUi(() -> {
+            for (TextView label : views(TextView.class)) {
+                if (!title.contentEquals(label.getText())) continue;
+                ViewGroup group = (ViewGroup) label.getParent();
+                for (int i = 0; i < group.getChildCount(); i++) {
+                    View child = group.getChildAt(i);
+                    if (child != label && child instanceof TextView) {
+                        actions.add(((TextView) child).getText().toString());
+                    }
+                }
+            }
+        });
+        return actions;
+    }
     public void testClassificationScoresHandleRoundedTieAndMissingData() throws Exception {
         JSONObject probabilities = new JSONObject().put("정상", .5002).put("아토피", .4998).put("건선", 1.4);
         JSONObject disease = new JSONObject().put("label", "정상").put("confidence", .5002)
